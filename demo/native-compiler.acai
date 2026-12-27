@@ -1,0 +1,12 @@
+set name to "Acai"
+set count to 3
+show "Hello {name}!"
+show count + 2
+if count >= 3 then
+    show "Count is at least three"
+else
+    show "Count is below three"
+end
+for index from 1 to 3 then
+    show index
+end

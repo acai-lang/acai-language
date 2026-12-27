@@ -15,9 +15,9 @@ var fileArgument = new Argument<FileInfo?>("file")
 rootCommand.Arguments.Add(fileArgument);
 
 // 3. Keep your global options like verbose on the root command level
-var verboseOption = new Option<bool>("--verbose") 
-{ 
-    Description = "Display complete parser and token logs." 
+var verboseOption = new Option<bool>("--verbose")
+{
+    Description = "Display complete parser and token logs."
 };
 verboseOption.Aliases.Add("-v");
 rootCommand.Options.Add(verboseOption);
@@ -25,6 +25,7 @@ rootCommand.Options.Add(verboseOption);
 // 4. Register your remaining subcommands (check and update)
 rootCommand.Subcommands.Add(CheckCommand.Create());
 rootCommand.Subcommands.Add(UpdateCommand.Create());
+rootCommand.Subcommands.Add(CompileCommand.Create());
 
 // 5. Define what happens when a user runs the root 'acai' command directly
 rootCommand.SetAction(parseResult =>
@@ -39,7 +40,7 @@ rootCommand.SetAction(parseResult =>
         // but since we made the argument optional, we force help to print if no file is given.
         Console.WriteLine(rootCommand.Description);
         Console.WriteLine("\nUsage:\n  acai <file> [options]");
-        Console.WriteLine("\nCommands:\n  check   Performs static analysis.\n  update  Checks for updates.");
+        Console.WriteLine("\nCommands:\n  check    Performs static analysis.\n  compile  Compiles Acai source to a native executable.\n  update   Checks for updates.");
         return;
     }
 

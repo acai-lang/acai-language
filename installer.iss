@@ -19,9 +19,8 @@ UninstallIconFile=acai.ico
 AppCopyright=Copyright © 2026 DeepIgnite
 
 [Files]
-; 1. Grab the executable directly from your .NET build output folder
-Source: "bin\Release\net10.0\win-x64\publish\Acai.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "bin\Release\net10.0\win-x64\publish\Acai.pdb"; DestDir: "{app}"; Flags: ignoreversion
+; Install Acai, its .NET runtime files, and the separately built updater application.
+Source: "bin\Release\net10.0\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; 2. Grab your docs, demos, and libs directly from your root project folders
 Source: "README.md"; DestDir: "{app}"; Flags: isreadme

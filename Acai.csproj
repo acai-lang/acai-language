@@ -22,6 +22,31 @@
   <ItemGroup>
     <PackageReference Include="BsDiff" Version="1.1.0" />
     <PackageReference Include="System.CommandLine" Version="3.0.0-preview.5.26302.115" />
+    <Compile Remove="updater/**/*.cs" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <UpdaterOutputDirectory Condition="'$(RuntimeIdentifier)' == ''">$(MSBuildProjectDirectory)\updater\bin\$(Configuration)\net10.0</UpdaterOutputDirectory>
+    <UpdaterOutputDirectory Condition="'$(RuntimeIdentifier)' != ''">$(MSBuildProjectDirectory)\updater\bin\$(Configuration)\net10.0\$(RuntimeIdentifier)</UpdaterOutputDirectory>
+  </PropertyGroup>
+
+  <Target Name="BuildAndBundleUpdater" AfterTargets="Build">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\updater\Acai.Updater.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier)" />
+    <ItemGroup>
+      <UpdaterOutputFiles Include="$(UpdaterOutputDirectory)\Acai.Updater*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UpdaterOutputFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishAndBundleUpdater" AfterTargets="Publish">
+    <PropertyGroup>
+      <UpdaterPublishDirectory Condition="'$(RuntimeIdentifier)' == ''">$(MSBuildProjectDirectory)\updater\bin\$(Configuration)\net10.0\publish</UpdaterPublishDirectory>
+      <UpdaterPublishDirectory Condition="'$(RuntimeIdentifier)' != ''">$(MSBuildProjectDirectory)\updater\bin\$(Configuration)\net10.0\$(RuntimeIdentifier)\publish</UpdaterPublishDirectory>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\updater\Acai.Updater.csproj" Targets="Restore;Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(UpdaterPublishDirectory)\" />
+    <ItemGroup>
+      <UpdaterPublishFiles Include="$(UpdaterPublishDirectory)\Acai.Updater*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UpdaterPublishFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

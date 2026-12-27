@@ -9,9 +9,9 @@ class UpdateCommand
         var updateCommand = new Command("update", "Checks for and installs updates for the Acai language engine.");
 
         // FIX: Primary name first (no spaces/commas), then use .Aliases.Add for short flags
-        var channelOption = new Option<string>("--channel")
+        var channelOption = new Option<string?>("--channel")
         {
-            Description = "Specify the release channel: stable or beta. (required)",
+            Description = "Specify stable or beta. Defaults to the channel of the installed version.",
             HelpName = "channel",
         };
         channelOption.Aliases.Add("-c");
@@ -19,28 +19,95 @@ class UpdateCommand
 
         updateCommand.SetAction(parseResult =>
         {
-            var channel = parseResult.GetValue(channelOption)?.ToLower();
-
-            if (string.IsNullOrWhiteSpace(channel) || (channel != "stable" && channel != "beta"))
+            try
             {
-                Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine("❌ Error: Invalid channel. Choose 'stable' or 'beta'.");
-                Console.ResetColor();
-                return;
+                var requestedChannel = parseResult.GetValue(channelOption)?.Trim().ToLowerInvariant();
+
+                if (requestedChannel is not null and not ("stable" or "beta"))
+                    throw new ArgumentException("Invalid channel. Choose 'stable' or 'beta'.");
+
+                var versionPath = FindVersionFile();
+                if (versionPath is null)
+                    throw new FileNotFoundException("Could not find metadata/VERSION. Install Acai with its metadata folder before updating.");
+
+                var localVersion = File.ReadAllText(versionPath).Trim();
+                if (string.IsNullOrWhiteSpace(localVersion))
+                    throw new InvalidDataException("metadata/VERSION is empty.");
+
+                var channel = requestedChannel ?? (localVersion.Contains("-beta.", StringComparison.OrdinalIgnoreCase) ? "beta" : "stable");
+                Console.WriteLine($"Starting Acai updater for channel '{channel}' (installed version {localVersion})...");
+
+                var installDirectory = AppContext.BaseDirectory;
+                var updaterSourceDirectory = AppContext.BaseDirectory;
+                var updaterName = OperatingSystem.IsWindows() ? "Acai.Updater.exe" : "Acai.Updater";
+                var updaterSource = Path.Combine(updaterSourceDirectory, updaterName);
+                if (!File.Exists(updaterSource))
+                    throw new FileNotFoundException($"Bundled updater not found: {updaterSource}. Rebuild/reinstall Acai with the updater included.");
+
+                var updateRoot = GetUserUpdateDirectory();
+                var handoffDirectory = Path.Combine(updateRoot, "handoff-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(handoffDirectory);
+                foreach (var file in Directory.EnumerateFiles(updaterSourceDirectory, "Acai.Updater*"))
+                    File.Copy(file, Path.Combine(handoffDirectory, Path.GetFileName(file)), overwrite: true);
+
+                var updaterCopy = Path.Combine(handoffDirectory, updaterName);
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(updaterCopy,
+                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                        UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                }
+
+                var startInfo = new System.Diagnostics.ProcessStartInfo(updaterCopy)
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = handoffDirectory,
+                };
+                startInfo.ArgumentList.Add("--wait-pid");
+                startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+                startInfo.ArgumentList.Add("--install-dir");
+                startInfo.ArgumentList.Add(installDirectory);
+                if (requestedChannel is not null)
+                {
+                    startInfo.ArgumentList.Add("--channel");
+                    startInfo.ArgumentList.Add(channel);
+                }
+
+                var updaterProcess = System.Diagnostics.Process.Start(startInfo);
+                if (updaterProcess is null)
+                    throw new InvalidOperationException("Could not start the temporary updater process.");
+                Console.WriteLine("Updater started. Acai will now exit so installed files can be replaced.");
             }
-
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine($"🔄 [Acai Updater] Checking for updates on the '{channel}' channel...");
-            Console.ResetColor();
-
-            // Map CLI channel to Updater channel token and call the async updater synchronously
-            // For channel updates perform a fresh installation using the ZeroCloud upgrader
-            var upgraderChannel = channel == "beta" ? "beta" : "stable";
-            Acai.src.AcaiZeroCloudUpgrader.RunAsync(upgraderChannel, true).GetAwaiter().GetResult();
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"Update error: {exception.Message}");
+            }
         });
 
         return updateCommand;
     }
-}
+    private static string? FindVersionFile()
+    {
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                var path = Path.Combine(directory.FullName, "metadata", "VERSION");
+                if (File.Exists(path)) return path;
+                directory = directory.Parent;
+            }
+        }
+        return null;
+    }
 
-// The actual update implementation lives in src/Updater.cs as `Acai.src.Updater`.
+    private static string GetUserUpdateDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Acai", "update");
+        if (OperatingSystem.IsMacOS())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Library", "Application Support", "Acai", "update");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".local", "share", "Acai", "update");
+    }
+}

@@ -1,5 +1,8 @@
 use "example2.acai"
-
+# Inline comment
+/* Multiple 
+line
+comment */
 set name to call input("Enter your name: ")
 show "Hello {name}!"
 

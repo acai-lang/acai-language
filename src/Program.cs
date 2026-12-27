@@ -26,6 +26,7 @@ rootCommand.Options.Add(verboseOption);
 rootCommand.Subcommands.Add(CheckCommand.Create());
 rootCommand.Subcommands.Add(UpdateCommand.Create());
 rootCommand.Subcommands.Add(CompileCommand.Create());
+rootCommand.Subcommands.Add(BugReportCommand.Create());
 
 // 5. Define what happens when a user runs the root 'acai' command directly
 rootCommand.SetAction(parseResult =>
@@ -40,7 +41,7 @@ rootCommand.SetAction(parseResult =>
         // but since we made the argument optional, we force help to print if no file is given.
         Console.WriteLine(rootCommand.Description);
         Console.WriteLine("\nUsage:\n  acai <file> [options]");
-        Console.WriteLine("\nCommands:\n  check    Performs static analysis.\n  compile  Compiles Acai source to a native executable.\n  update   Checks for updates.");
+        Console.WriteLine("\nCommands:\n  check      Performs static analysis.\n  compile    Compiles Acai source to a native executable.\n  update     Checks for updates.\n  bugreport  Opens a prefilled GitHub issue form.");
         return;
     }
 

@@ -28,6 +28,18 @@ public class Lexer
 
             var current = Peek();
 
+            if (current == '#')
+            {
+                SkipLineComment();
+                continue;
+            }
+
+            if (current == '/' && PeekNext() == '*')
+            {
+                SkipBlockComment();
+                continue;
+            }
+
             if ((current == 'r' || current == 'R') && PeekNext() == '"')
             {
                 ReadRawString();
@@ -84,6 +96,34 @@ public class Lexer
             }
             break;
         }
+    }
+
+    private void SkipLineComment()
+    {
+        while (!IsAtEnd() && Peek() != '\n')
+        {
+            Advance();
+        }
+    }
+
+    private void SkipBlockComment()
+    {
+        Advance();
+        Advance();
+
+        while (!IsAtEnd())
+        {
+            if (Peek() == '*' && PeekNext() == '/')
+            {
+                Advance();
+                Advance();
+                return;
+            }
+
+            Advance();
+        }
+
+        throw new InvalidOperationException("Unterminated block comment. Expected '*/'.");
     }
 
     private void ReadWord()

@@ -17,6 +17,17 @@ else
 end
 ```
 
+Use `#` for a comment through the end of a line, or `/* ... */` for a comment spanning lines:
+
+```acai
+# This is a line comment.
+set count to 3 # This is an inline comment.
+
+/* This comment can
+ span multiple lines. */
+show "Comment markers inside strings, like # and /* */, are text."
+```
+
 ## Run a program
 
 Run a source file with the Acai runtime:
@@ -64,6 +75,14 @@ dotnet run -- update --channel beta
 ```
 
 See [update documentation](docs/installing/updating.md) for channels, platform behavior, and the update matrix format.
+
+## Report a bug
+
+Run `acai bugreport` to enter a title, description, and optional local screenshot/proof file paths. Acai opens a prefilled GitHub issue form for review; you must attach proof files in the browser and submit the issue yourself. The report will be public, and local file paths are not shared.
+
+```powershell
+acai bugreport
+```
 
 ## Project status
 

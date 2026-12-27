@@ -1,6 +1,10 @@
+# A line comment is ignored by the lexer.
 set name to "Acai"
-set count to 3
+set count to 3 # Inline comments work after statements.
+/* This block comment spans
+    multiple lines and is ignored. */
 show "Hello {name}!"
+show "Comment markers in strings stay literal: # /* text */"
 show count + 2
 if count >= 3 then
     show "Count is at least three"

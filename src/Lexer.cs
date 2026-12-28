@@ -197,6 +197,10 @@ public class Lexer
         {
             Advance();
         }
+        else
+        {
+            throw new InvalidOperationException("Unterminated string. Expected '\"'.");
+        }
 
         _tokens.Add(new Token(TokenType.String, builder.ToString(), isRaw: false));
     }
@@ -215,6 +219,10 @@ public class Lexer
         if (Peek() == '"')
         {
             Advance();
+        }
+        else
+        {
+            throw new InvalidOperationException("Unterminated raw string. Expected '\"'.");
         }
 
         _tokens.Add(new Token(TokenType.String, builder.ToString(), isRaw: true));

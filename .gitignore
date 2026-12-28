@@ -16,6 +16,8 @@ artifacts/
 
 # Downloaded and extracted third-party toolchains
 /tools/toolchains/
+*.iss
+manifests/
 
 # IDE and local environment files
 .vscode/

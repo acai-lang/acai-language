@@ -8,7 +8,9 @@ return await AcaiUpdater.RunAsync(args);
 
 internal static class AcaiUpdater
 {
+    private const int ExitUpToDate = 10;
     private const string MatrixUrl = "https://raw.githubusercontent.com/acai-lang/acai-language/refs/heads/main/upgrade-matrix.txt";
+    private const string MatrixFallbackUrl = "https://raw.githubusercontent.com/acai-lang/acai-language/main/upgrade-matrix.txt";
     private const string Owner = "acai-lang";
     private const string Repository = "acai-language";
 
@@ -21,7 +23,9 @@ internal static class AcaiUpdater
                 throw new ArgumentException("Missing or invalid --wait-pid.");
 
             var installDirectory = Path.GetFullPath(options["install-dir"] ?? throw new ArgumentException("Missing --install-dir."));
-            await WaitForParentExitAsync(parentPid);
+            var statusFile = options.TryGetValue("status-file", out var statusPath)
+                ? statusPath
+                : null;
 
             var versionFile = Path.Combine(installDirectory, "metadata", "VERSION");
             if (!File.Exists(versionFile))
@@ -47,14 +51,18 @@ internal static class AcaiUpdater
                 throw new InvalidDataException($"The update matrix does not define '{latestKey}'.");
 
             targetVersion = targetVersion.Trim();
-            var assetName = GetAssetName();
-            var assetUrl = $"https://github.com/{Owner}/{Repository}/releases/download/{Uri.EscapeDataString(targetVersion)}/{assetName}";
-            if (string.Equals(currentVersion, targetVersion, StringComparison.OrdinalIgnoreCase))
+            if (!IsTargetNewer(currentVersion, targetVersion))
             {
-                Console.WriteLine($"Acai {currentVersion} is already up to date on {channel}.");
-                return 0;
+                WriteStatus(statusFile, "up-to-date:" + currentVersion);
+                Console.WriteLine($"Acai {currentVersion} is already on the newest {channel} version ({targetVersion}).");
+                return ExitUpToDate;
             }
 
+            WriteStatus(statusFile, "update-ready:" + targetVersion);
+            await WaitForParentExitAsync(parentPid);
+
+            var assetName = GetAssetName();
+            var assetUrl = $"https://github.com/{Owner}/{Repository}/releases/download/{Uri.EscapeDataString(targetVersion)}/{assetName}";
             var workDirectory = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "payload");
             Directory.CreateDirectory(workDirectory);
             var downloadPath = Path.Combine(workDirectory, assetName);
@@ -78,10 +86,12 @@ internal static class AcaiUpdater
             }
 
             Console.WriteLine($"Acai update to {targetVersion} finished.");
+            WriteStatus(GetStatusFileArgument(args), "updated:" + targetVersion);
             return 0;
         }
         catch (Exception exception)
         {
+            WriteStatus(GetStatusFileArgument(args), "error:" + exception.Message);
             Console.Error.WriteLine($"Acai updater error: {exception.Message}");
             return 1;
         }
@@ -92,14 +102,14 @@ internal static class AcaiUpdater
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < args.Length; index++)
         {
-            if (args[index] is not ("--wait-pid" or "--install-dir" or "--channel"))
+            if (args[index] is not ("--wait-pid" or "--install-dir" or "--channel" or "--status-file"))
                 throw new ArgumentException($"Unknown argument '{args[index]}'.");
             if (++index >= args.Length)
                 throw new ArgumentException($"Missing value for '{args[index - 1]}'.");
             options[args[index - 1][2..]] = args[index];
         }
         if (!options.ContainsKey("wait-pid") || !options.ContainsKey("install-dir"))
-            throw new ArgumentException("Usage: Acai.Updater --wait-pid <pid> --install-dir <path> [--channel stable|beta]");
+            throw new ArgumentException("Usage: Acai.Updater --wait-pid <pid> --install-dir <path> --status-file <path> [--channel stable|beta]");
         return options;
     }
 
@@ -120,7 +130,18 @@ internal static class AcaiUpdater
     private static async Task<Dictionary<string, string>> DownloadMatrixAsync(HttpClient client)
     {
         using var response = await client.GetAsync(MatrixUrl, HttpCompletionOption.ResponseHeadersRead);
+        if (!response.IsSuccessStatusCode)
+        {
+            using var fallbackResponse = await client.GetAsync(MatrixFallbackUrl, HttpCompletionOption.ResponseHeadersRead);
+            fallbackResponse.EnsureSuccessStatusCode();
+            return await ParseMatrixResponseAsync(fallbackResponse);
+        }
         response.EnsureSuccessStatusCode();
+        return await ParseMatrixResponseAsync(response);
+    }
+
+    private static async Task<Dictionary<string, string>> ParseMatrixResponseAsync(HttpResponseMessage response)
+    {
         await using var stream = await response.Content.ReadAsStreamAsync();
         using var reader = new StreamReader(stream);
         var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -221,5 +242,73 @@ internal static class AcaiUpdater
             await using var output = new FileStream(destinationFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
             await input.CopyToAsync(output);
         }
+    }
+
+    private static bool IsTargetNewer(string currentVersion, string targetVersion)
+    {
+        if (TryParseVersion(currentVersion, out var current) && TryParseVersion(targetVersion, out var target))
+        {
+            for (var index = 0; index < 3; index++)
+            {
+                if (target.Core[index] != current.Core[index])
+                    return target.Core[index] > current.Core[index];
+            }
+
+            if (string.Equals(current.Prerelease, target.Prerelease, StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.IsNullOrEmpty(current.Prerelease)) return false;
+            if (string.IsNullOrEmpty(target.Prerelease)) return true;
+
+            if (TryGetBetaNumber(current.Prerelease, out var currentBeta) && TryGetBetaNumber(target.Prerelease, out var targetBeta))
+                return targetBeta > currentBeta;
+
+            return string.Compare(target.Prerelease, current.Prerelease, StringComparison.OrdinalIgnoreCase) > 0;
+        }
+
+        return !string.Equals(currentVersion, targetVersion, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryParseVersion(string version, out (int[] Core, string Prerelease) parsed)
+    {
+        parsed = (new[] { 0, 0, 0 }, string.Empty);
+        version = version.Trim().TrimStart('v', 'V');
+        var prereleaseIndex = version.IndexOf('-');
+        var prerelease = prereleaseIndex >= 0 ? version[(prereleaseIndex + 1)..] : string.Empty;
+        var coreText = prereleaseIndex >= 0 ? version[..prereleaseIndex] : version;
+        var coreParts = coreText.Split('.');
+        if (coreParts.Length != 3 || !int.TryParse(coreParts[0], out var major) || !int.TryParse(coreParts[1], out var minor) || !int.TryParse(coreParts[2], out var patch))
+            return false;
+        parsed = (new[] { major, minor, patch }, prerelease);
+        return true;
+    }
+
+    private static bool TryGetBetaNumber(string prerelease, out int betaNumber)
+    {
+        betaNumber = 0;
+        var marker = "beta.";
+        var index = prerelease.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        return index == 0 && int.TryParse(prerelease[(index + marker.Length)..], out betaNumber);
+    }
+
+    private static void WriteStatus(string? statusFile, string status)
+    {
+        if (string.IsNullOrWhiteSpace(statusFile)) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(statusFile)!);
+            File.WriteAllText(statusFile, status);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Acai updater could not write status: {exception.Message}");
+        }
+    }
+
+    private static string? GetStatusFileArgument(string[] args)
+    {
+        for (var index = 0; index + 1 < args.Length; index++)
+        {
+            if (args[index] == "--status-file") return args[index + 1];
+        }
+        return null;
     }
 }

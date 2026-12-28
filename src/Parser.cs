@@ -143,36 +143,85 @@ public class Parser
 
         var trueBranch = new List<Token>();
         var falseBranch = new List<Token>();
-        var targetBranch = trueBranch;
-        var depth = 1;
-
-        while (!IsAtEnd() && depth > 0)
+        var nestedBlockKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            // handle 'else if' by peeking ahead when at depth 1
-            if (CheckKeyword("else") && depth == 1 && CheckNextKeyword("if"))
+            "if", "repeat", "for", "make"
+        };
+
+        var depth = 1;
+        while (!IsAtEnd())
+        {
+            if (CheckKeyword("else") && depth == 1)
             {
-                // consume 'else'
                 Advance();
-                // consume 'if' and add it to the false branch
-                Advance();
-                targetBranch = falseBranch;
-                targetBranch.Add(PreviousToken());
+
+                if (CheckKeyword("if"))
+                {
+                    while (!IsAtEnd())
+                        falseBranch.Add(Advance());
+                    depth = 0;
+                    break;
+                }
+
+                var falseDepth = 1;
+                while (!IsAtEnd())
+                {
+                    if (Check(TokenType.Keyword) && nestedBlockKeywords.Contains(CurrentToken().Value))
+                    {
+                        falseBranch.Add(Advance());
+                        falseDepth++;
+                        continue;
+                    }
+                    if (MatchKeyword("end"))
+                    {
+                        falseDepth--;
+                        if (falseDepth == 0) break;
+                        falseBranch.Add(PreviousToken());
+                        continue;
+                    }
+                    falseBranch.Add(Advance());
+                }
+
+                if (falseDepth != 0)
+                    throw new InvalidOperationException("Unterminated else block. Expected 'end'.");
+                depth = 0;
+                break;
+            }
+
+            if (Check(TokenType.Keyword) && nestedBlockKeywords.Contains(CurrentToken().Value))
+            {
+                trueBranch.Add(Advance());
                 depth++;
                 continue;
             }
 
-            if (MatchKeyword("if")) { targetBranch.Add(PreviousToken()); depth++; continue; }
-            if (MatchKeyword("then")) { targetBranch.Add(PreviousToken()); continue; }
-            if (MatchKeyword("else") && depth == 1) { targetBranch = falseBranch; continue; }
-            if (MatchKeyword("end")) { depth--; if (depth == 0) break; targetBranch.Add(PreviousToken()); continue; }
-            targetBranch.Add(Advance());
+            if (MatchKeyword("end"))
+            {
+                depth--;
+                if (depth == 0) break;
+                trueBranch.Add(PreviousToken());
+                continue;
+            }
+
+            trueBranch.Add(Advance());
         }
 
+        if (depth != 0)
+            throw new InvalidOperationException("Unterminated if block. Expected 'end'.");
+
         var conditionValue = EvaluateExpressionFromTokens(conditionTokens);
-        var branchTokens = IsTrue(conditionValue) ? trueBranch : falseBranch;
-        var branchParser = CreateChildParser(branchTokens);
-        branchParser.ParseAndExecute();
-        CopyVariablesFromChild(branchParser);
+        if (IsTrue(conditionValue))
+        {
+            var trueParser = CreateChildParser(trueBranch);
+            trueParser.ParseAndExecute();
+            CopyVariablesFromChild(trueParser);
+        }
+        else if (falseBranch.Count > 0)
+        {
+            var falseParser = CreateChildParser(falseBranch);
+            falseParser.ParseAndExecute();
+            CopyVariablesFromChild(falseParser);
+        }
     }
 
     private void ParseRepeatStatement()
@@ -479,8 +528,8 @@ public class Parser
         return _tokens[idx].Type == TokenType.Keyword && _tokens[idx].Value.Equals(keyword, StringComparison.OrdinalIgnoreCase);
     }
     private bool IsAtEnd() => _position >= _tokens.Count;
-    private Token CurrentToken() => _tokens[_position];
-    private Token PreviousToken() => _tokens[_position - 1];
+    private Token CurrentToken() => IsAtEnd() ? new Token(TokenType.Unknown, "<end>") : _tokens[_position];
+    private Token PreviousToken() => _position <= 0 ? new Token(TokenType.Unknown, "<start>") : _tokens[_position - 1];
 
     private bool TryGetVariable(string name, out object? value) { if (_variables.TryGetValue(name, out value)) return true; if (_outerVariables != null && _outerVariables.TryGetValue(name, out value)) return true; value = null; return false; }
     private void AssignVariable(string name, object? value) { if (_variables.ContainsKey(name) || _outerVariables == null || !_outerVariables.ContainsKey(name)) { _variables[name] = value!; return; } _outerVariables[name] = value!; }

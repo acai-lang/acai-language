@@ -9,9 +9,9 @@ public static class CheckCommand
     {
         var checkCommand = new Command("check", "Performs static analysis on your Acai file without executing it.");
 
-        var fileArgument = new Argument<FileInfo>("file") 
-        { 
-            Description = "The path to the .acai file to check" 
+        var fileArgument = new Argument<FileInfo>("file")
+        {
+            Description = "The path to the .acai file to check"
         };
         checkCommand.Arguments.Add(fileArgument);
 
@@ -27,8 +27,37 @@ public static class CheckCommand
                 return;
             }
 
-            Console.WriteLine($"🔍 [Acai Linter] Analyzing patterns in {file.Name}...");
-            Console.WriteLine("✨ Success: Syntax is completely valid.");
+            try
+            {
+                var source = File.ReadAllText(file.FullName);
+                var tokens = new Lexer(source).Tokenize();
+
+                var depth = 0;
+                foreach (var token in tokens)
+                {
+                    if (token.Type == TokenType.Keyword &&
+                        token.Value is "if" or "repeat" or "for" or "make")
+                        depth++;
+                    else if (token.Type == TokenType.Keyword && token.Value == "end")
+                    {
+                        if (depth == 0)
+                            throw new InvalidOperationException("Unexpected 'end' without a matching block.");
+                        depth--;
+                    }
+                }
+
+                if (depth != 0)
+                    throw new InvalidOperationException($"{depth} control block(s) are missing a matching 'end'.");
+
+                Console.WriteLine($"🔍 [Acai Linter] Analyzing patterns in {file.Name}...");
+                Console.WriteLine("✨ Success: Syntax is valid.");
+            }
+            catch (Exception exception)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine($"Error: {exception.Message}");
+                Console.ResetColor();
+            }
         });
 
         return checkCommand;

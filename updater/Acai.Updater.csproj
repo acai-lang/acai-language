@@ -6,6 +6,8 @@
         <Nullable>enable</Nullable>
         <AssemblyName>Acai.Updater</AssemblyName>
         <UseAppHost>true</UseAppHost>
-        <Version>$(Version)</Version>
+        <Version>1.0.0</Version>
+        <AssemblyVersion>1.0.0.0</AssemblyVersion>
+        <FileVersion>1.0.0.0</FileVersion>
     </PropertyGroup>
 </Project>

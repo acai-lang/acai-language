@@ -106,7 +106,7 @@ rootCommand.SetAction(parseResult =>
     catch (Exception ex)
     {
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"Error: Failed to read file content. {ex.Message}");
+        Console.WriteLine($"Error: Failed to execute '{file.Name}'. {ex.Message}");
         Console.ResetColor();
     }
 });

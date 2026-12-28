@@ -51,6 +51,7 @@ class UpdateCommand
                     File.Copy(file, Path.Combine(handoffDirectory, Path.GetFileName(file)), overwrite: true);
 
                 var updaterCopy = Path.Combine(handoffDirectory, updaterName);
+                var statusFile = Path.Combine(handoffDirectory, "status.txt");
                 if (!OperatingSystem.IsWindows())
                 {
                     File.SetUnixFileMode(updaterCopy,
@@ -68,6 +69,8 @@ class UpdateCommand
                 startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
                 startInfo.ArgumentList.Add("--install-dir");
                 startInfo.ArgumentList.Add(installDirectory);
+                startInfo.ArgumentList.Add("--status-file");
+                startInfo.ArgumentList.Add(statusFile);
                 if (requestedChannel is not null)
                 {
                     startInfo.ArgumentList.Add("--channel");
@@ -77,7 +80,36 @@ class UpdateCommand
                 var updaterProcess = System.Diagnostics.Process.Start(startInfo);
                 if (updaterProcess is null)
                     throw new InvalidOperationException("Could not start the temporary updater process.");
-                Console.WriteLine("Updater started. Acai will now exit so installed files can be replaced.");
+
+                string? status = null;
+                for (var attempt = 0; attempt < 100 && status is null; attempt++)
+                {
+                    if (File.Exists(statusFile))
+                        status = File.ReadAllText(statusFile).Trim();
+                    if (status is null)
+                        Thread.Sleep(100);
+                }
+
+                if (status?.StartsWith("up-to-date:", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine($"Acai is already on the newest version ({status["up-to-date:".Length..]}).");
+                    Console.ResetColor();
+                }
+                else if (status?.StartsWith("update-ready:", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    Console.WriteLine($"Update found ({status["update-ready:".Length..]}). Acai will now exit so installed files can be replaced.");
+                }
+                else if (status?.StartsWith("error:", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine(status["error:".Length..]);
+                    Console.ResetColor();
+                }
+                else
+                {
+                    Console.WriteLine("Updater started, but it has not reported status yet.");
+                }
             }
             catch (Exception exception)
             {

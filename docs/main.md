@@ -1,56 +1,51 @@
-# Acai Documentation Home
+# Acai Documentation
 
 ![Acai Logo](images/acai-logo.png)
 
-Welcome to the official Acai docs. This page is designed as a lightweight web-style guide with a search bar, concise sections, and links to every chapter.
-
-<div class="search-box">
-  <input id="docSearch" type="search" placeholder="Search docs..." />
-  <button onclick="runSearch()">Search</button>
-</div>
-
-<div id="searchResults"></div>
+Acai 1.0.0 is a human-friendly programming language with an interpreter and native executable compiler.
 
 ## Quick links
+
 - [Contents](contents.md)
-- [Getting Started](installing/installing.md)
 - [Tutorial](tutorial/introduction.md)
-- [New in Acai](whatsnew/main.md)
-- [Report a Bug](bugs.md)
+- [Updating Acai](installing/updating.md)
+- [What's new in 1.0.0](whatsnew/1.0.0.md)
+- [Report a bug](bugs.md)
 
-## Quick start
-Acai is a friendly hybrid language with simple keywords like `show`, `set`, `if ... then ... else`, `repeat`, `for`, `make function`, `make class`, and `call`.
+## Start quickly
 
-Most users begin with the tutorial, then explore the language reference and examples.
+```acai
+set name to "Acai"
+show "Hello {name}!"
+```
 
-![Search the docs](images/docs-search.png)
+Run a script:
 
-<script>
-const docs = [
-  { title: 'Contents', path: 'contents.md', desc: 'Explore all docs pages.' },
-  { title: 'Install Acai', path: 'installing/installing.md', desc: 'Step-by-step install instructions.' },
-  { title: 'Introduction', path: 'tutorial/introduction.md', desc: 'What Acai is and why it exists.' },
-  { title: 'Control Flow', path: 'tutorial/controlflow.md', desc: 'If/else, else if, loops, and decisions.' },
-  { title: 'Input / Output', path: 'tutorial/inputoutput.md', desc: 'Read user input and print results.' },
-  { title: 'Data and Classes', path: 'tutorial/datastructure.md', desc: 'Variables, classes, and objects.' },
-  { title: 'Classes', path: 'tutorial/classes.md', desc: 'Build classes, constructors, and self.' },
-  { title: 'Errors', path: 'tutorial/errors.md', desc: 'Common error situations and debugging tips.' },
-  { title: 'Changelog', path: 'whatsnew/changelog.md', desc: 'Version notes and release history.' },
-];
+```powershell
+acai demo/example.acai
+```
 
-function runSearch() {
-  const query = document.getElementById('docSearch').value.trim().toLowerCase();
-  const results = docs.filter(d => d.title.toLowerCase().includes(query) || d.desc.toLowerCase().includes(query));
-  const container = document.getElementById('searchResults');
-  if (!query) { container.innerHTML = '<p>Type a topic and press search to find docs.</p>'; return; }
-  if (results.length === 0) { container.innerHTML = '<p>No results found. Try another keyword.</p>'; return; }
-  container.innerHTML = '<ul>' + results.map(r => `<li><a href="${r.path}">${r.title}</a> — ${r.desc}</li>`).join('') + '</ul>';
-}
-</script>
+Compile a native executable:
 
-<style>
-.search-box { margin: 1rem 0; }
-input[type=search] { width: 70%; max-width: 360px; padding: 0.7rem; border: 1px solid #888; border-radius: 4px; }
-button { padding: 0.7rem 1rem; margin-left: 0.5rem; border-radius: 4px; border: 1px solid #777; background: #6f42c1; color: white; }
-img { max-width: 220px; margin: 1rem 0; }
-</style>
+```powershell
+acai compile demo/native-compiler.acai
+```
+
+Check for updates:
+
+```powershell
+acai update
+```
+
+## Documentation search
+
+Use the [contents page](contents.md) to find a topic, or open a chapter directly:
+
+- [Introduction](tutorial/introduction.md)
+- [Control Flow](tutorial/controlflow.md)
+- [Input / Output](tutorial/inputoutput.md)
+- [Variables and Data](tutorial/datastructure.md)
+- [Classes](tutorial/classes.md)
+- [Errors and Debugging](tutorial/errors.md)
+- [Updating Acai](installing/updating.md)
+- [Bug Reporting](bugs.md)

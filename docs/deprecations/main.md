@@ -1,8 +1,11 @@
 # Deprecations
 
-No syntax or features are deprecated in the current Acai release.
+Acai 1.0.0 has no deprecated language syntax or commands.
 
-Acai is intentionally small and stable, with new features added only when they fit the language style.
+The native compiler is an evolving backend and may support more features in future releases. Features marked as unsupported by the compiler are still available in the interpreter.
+
+## Navigation
 
 - [Home](../main.md)
 - [Changelog](../whatsnew/changelog.md)
+- [Acai 1.0.0](../whatsnew/1.0.0.md)

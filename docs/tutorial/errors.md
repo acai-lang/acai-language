@@ -1,24 +1,36 @@
 # Errors and Debugging
 
-Common Acai problems are usually syntax or missing values.
+Acai reports lexer, parser, and runtime errors in the console.
 
 ## Common mistakes
-- Missing `then` after `if`.
-- Missing `end` for a block.
-- Using `set` with the wrong assignment form.
 
-## Example
+- A string or raw string missing its closing `"`.
+- A block comment missing `*/`.
+- Missing `then` after `if`, `repeat`, or `for`.
+- Missing `end` for a block.
+- Using an undefined function or class.
+
+## Check syntax
+
+```powershell
+acai check demo/example.acai
+```
+
+The `check` command performs a lightweight syntax and block check without executing the source.
+
+## Debug values
+
+Use `show` to inspect values:
+
 ```acai
 set x to 1
+show x
 if x == 1 then
     show "Yes"
 end
 ```
 
-## Troubleshooting
-- Check the exact error message.
-- Confirm blocks are closed with `end`.
-- Use `show` to print variables for debugging.
+## Navigation
 
 - [Control Flow](controlflow.md)
-- [About](../about.md)
+- [About Acai](../about.md)

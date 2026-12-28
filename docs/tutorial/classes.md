@@ -1,8 +1,9 @@
 # Classes
 
-Classes let you bundle data and setup code.
+Classes bundle constructor parameters and setup code.
 
 ## Define a class
+
 ```acai
 make class Person (name, age = 0) then
     set self.name to name
@@ -12,14 +13,18 @@ end
 ```
 
 ## Create an instance
+
 ```acai
-set p to call Person("John", 28)
-show "Name: {p.name}"
+set person to call Person("John", 28)
+show person.name
+show person.age
 ```
 
-Classes use `self` to access the current instance.
+Use `self` inside class setup code to access the instance.
 
 ![Class Overview](../images/class-overview.png)
 
-- [Data Structures](datastructure.md)
-- [Errors](errors.md)
+## Navigation
+
+- [Variables and Data](datastructure.md)
+- [Errors and Debugging](errors.md)

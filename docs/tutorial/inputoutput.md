@@ -1,23 +1,29 @@
 # Input and Output
 
-Use `show` to print values and `call input(...)` to ask the user for text.
+Use `show` to print a value and `call input(...)` to read text.
 
-## Print examples
+## Print values
+
 ```acai
-show "Hello World"
+show "Hello World!"
 set name to "Alice"
 show "Welcome, {name}!"
 ```
 
-## Read a string
+## Read input
+
 ```acai
-set answer to call input("What is your favorite food? ")
+set answer to call input("Favorite food? ")
 show "You answered: {answer}"
 ```
 
-## Notes
-- Strings support interpolation with `{}`.
-- Raw strings use `r"..."` to preserve `{}` literally.
+## Strings
+
+- Normal strings support `{variable}` interpolation.
+- Raw strings use `r"..."` and do not interpolate.
+- Use `#` or `/* ... */` for comments outside strings.
+
+## Navigation
 
 - [Introduction](introduction.md)
 - [Control Flow](controlflow.md)

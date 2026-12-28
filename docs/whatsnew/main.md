@@ -1,14 +1,19 @@
 # What's New in Acai
 
-Acai is an evolving language with a small, friendly syntax for scripting and learning.
+Acai 1.0.0 is the first stable release.
 
-## Latest highlights
-- Human-friendly `show`, `set`, `if`, `repeat`, and `for` syntax.
-- `make function` and `make class` for defining reusable logic.
-- `use` imports other `.acai` files.
-- Raw strings with `r"..."` and interpolation with `{}`.
+## Highlights
+
+- Native compilation to platform executables.
+- Standalone updater with automatic stable/beta channel inference.
+- `acai bugreport` for preparing GitHub issue reports.
+- `#` line comments and `/* ... */` block comments.
+- Continued support for functions, classes, imports, loops, and string interpolation.
 
 ## Learn more
+
+- [Acai 1.0.0](1.0.0.md)
 - [Changelog](changelog.md)
+- [Version 0.2.0-beta.1](0.2.0-beta.1.md)
 - [Version 0.1](0.1.md)
 - [Tutorial](../tutorial/introduction.md)

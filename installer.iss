@@ -1,10 +1,10 @@
 [Setup]
 AppId=084AFCBE-FE9B-4AE6-A376-0798203AF227
 AppName=Acai
-AppVersion=0.1.0
+AppVersion=1.0.0
 AppPublisher=DeepIgnite
 DefaultDirName={autopf}\Acai
-DefaultGroupName=Acai 0.1
+DefaultGroupName=Acai 1.0
 OutputBaseFilename=Acai-windows-x64
 Compression=lzma
 SolidCompression=yes

@@ -3,18 +3,29 @@
 Acai stores values in simple named variables.
 
 ## Creating variables
+
 ```acai
 set age to 32
 set greeting to "Hello"
 set total = 12 + 5
 ```
 
-## Strings and math
-- Use `+` to concatenate strings or add numbers.
-- `set value = 4 + 3 * 2` evaluates math in natural order.
+## Strings and numbers
+
+- `+` concatenates strings or adds numbers.
+- `-`, `*`, and `/` perform arithmetic.
+- `==`, `!=`, `<`, `<=`, `>`, and `>=` compare values.
 
 ## Object-style data
-Class instances return a `self` object with properties.
+
+Classes create instances with properties:
+
+```acai
+set person to call Person("John", 28)
+show person.name
+```
+
+## Navigation
 
 - [Classes](classes.md)
-- [Errors](errors.md)
+- [Errors and Debugging](errors.md)

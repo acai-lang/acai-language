@@ -1,15 +1,17 @@
 # About Acai
 
-Acai is a small hybrid language inspired by modern syntax and friendly scripting languages.
+Acai 1.0.0 is a friendly programming language designed for readable scripts and beginner-friendly syntax.
 
 - No braces or semicolons.
-- Human-readable statements like `show`, `set`, `if`, `repeat`, and `make`.
-- Supports functions, classes, imports, and simple IO.
-
-## Why use Acai?
-Acai is built to help beginners write clean scripts and create small programs without complex punctuation.
+- Human-readable statements such as `show`, `set`, `if`, `repeat`, and `make`.
+- Variables, functions, classes, imports, strings, interpolation, and input.
+- An interpreter for immediate execution.
+- A native compiler backend for platform executables.
+- Automatic updates and GitHub bug-report preparation.
 
 ## Useful links
+
 - [Home](main.md)
 - [Contents](contents.md)
 - [Tutorial](tutorial/introduction.md)
+- [Acai 1.0.0](whatsnew/1.0.0.md)

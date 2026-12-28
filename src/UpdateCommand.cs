@@ -37,20 +37,30 @@ class UpdateCommand
                 var channel = requestedChannel ?? (localVersion.Contains("-beta.", StringComparison.OrdinalIgnoreCase) ? "beta" : "stable");
                 Console.WriteLine($"Starting Acai updater for channel '{channel}' (installed version {localVersion})...");
 
-                var installDirectory = AppContext.BaseDirectory;
+                var installDirectory = FindInstallDirectory();
+
                 var updaterSourceDirectory = AppContext.BaseDirectory;
-                var updaterName = OperatingSystem.IsWindows() ? "Acai.Updater.exe" : "Acai.Updater";
+                var updaterName = OperatingSystem.IsWindows() ? "acai.updater.exe" : "acai.updater";
+                var originalUpdaterName = OperatingSystem.IsWindows() ? "Acai.Updater.exe" : "Acai.Updater";
                 var updaterSource = Path.Combine(updaterSourceDirectory, updaterName);
                 if (!File.Exists(updaterSource))
-                    throw new FileNotFoundException($"Bundled updater not found: {updaterSource}. Rebuild/reinstall Acai with the updater included.");
+                    updaterSource = Path.Combine(updaterSourceDirectory, originalUpdaterName);
+                if (!File.Exists(updaterSource))
+                    throw new FileNotFoundException($"Bundled updater not found. Expected '{updaterName}' or '{originalUpdaterName}' in {updaterSourceDirectory}.");
 
                 var updateRoot = GetUserUpdateDirectory();
                 var handoffDirectory = Path.Combine(updateRoot, "handoff-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(handoffDirectory);
-                foreach (var file in Directory.EnumerateFiles(updaterSourceDirectory, "Acai.Updater*"))
-                    File.Copy(file, Path.Combine(handoffDirectory, Path.GetFileName(file)), overwrite: true);
+                foreach (var file in Directory.EnumerateFiles(updaterSourceDirectory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    if (Path.GetFileName(file).StartsWith("Acai.Updater", StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetFileName(file).StartsWith("acai.updater", StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetExtension(file).Equals(".dll", StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
+                        File.Copy(file, Path.Combine(handoffDirectory, Path.GetFileName(file)), overwrite: true);
+                }
 
-                var updaterCopy = Path.Combine(handoffDirectory, updaterName);
+                var updaterCopy = Path.Combine(handoffDirectory, Path.GetFileName(updaterSource));
                 var statusFile = Path.Combine(handoffDirectory, "status.txt");
                 if (!OperatingSystem.IsWindows())
                 {
@@ -141,5 +151,22 @@ class UpdateCommand
         if (OperatingSystem.IsMacOS())
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Library", "Application Support", "Acai", "update");
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".local", "share", "Acai", "update");
+    }
+
+    private static string FindInstallDirectory()
+    {
+        var versionPath = FindVersionFile();
+        if (versionPath is not null)
+        {
+            var metadataDirectory = Directory.GetParent(versionPath)?.FullName;
+            if (metadataDirectory is not null)
+            {
+                var root = Directory.GetParent(metadataDirectory)?.FullName;
+                if (root is not null)
+                    return root;
+            }
+        }
+
+        return AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 }

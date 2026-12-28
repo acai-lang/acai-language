@@ -1,0 +1,83 @@
+name: Build Windows Installer
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - main
+        tags:
+            - "v*"
+
+permissions:
+    contents: read
+
+jobs:
+    build-windows:
+        runs-on: windows-latest
+
+        steps:
+            - name: Check out source
+              uses: actions/checkout@v4
+
+            - name: Set up .NET 10
+              uses: actions/setup-dotnet@v4
+              with:
+                  dotnet-version: "10.0.x"
+
+            - name: Restore and publish self-contained Acai
+              shell: pwsh
+              run: |
+                  dotnet restore Acai.csproj
+                  dotnet publish Acai.csproj `
+                    --configuration Release `
+                    --runtime win-x64 `
+                    --self-contained true `
+                    --output bin/Release/net10.0/win-x64/publish `
+                    -p:PublishSingleFile=false `
+                    -p:DebugType=None `
+                    -p:DebugSymbols=false
+
+            - name: Verify published files
+              shell: pwsh
+              run: |
+                  $required = @(
+                    "bin/Release/net10.0/win-x64/publish/Acai.exe",
+                    "bin/Release/net10.0/win-x64/publish/Acai.Updater.exe",
+                    "bin/Release/net10.0/win-x64/publish/Acai.dll",
+                    "bin/Release/net10.0/win-x64/publish/Acai.Updater.dll"
+                  )
+                  foreach ($file in $required) {
+                    if (-not (Test-Path $file)) { throw "Missing publish output: $file" }
+                  }
+
+            - name: Install Inno Setup
+              shell: pwsh
+              run: choco install innosetup --no-progress --yes
+
+            - name: Build installer
+              shell: pwsh
+              run: |
+                  $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+                  if (-not (Test-Path $iscc)) {
+                    $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+                  }
+                  if (-not (Test-Path $iscc)) { throw "Inno Setup Compiler was not found." }
+                  & $iscc "/O${{ github.workspace }}" "${{ github.workspace }}\installer.iss"
+
+            - name: Verify and hash installer
+              shell: pwsh
+              run: |
+                  $installer = Get-Item "Acai-windows-x64.exe"
+                  $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                  Set-Content -Encoding ascii "Acai-windows-x64.exe.sha256" "${hash}  Acai-windows-x64.exe"
+                  Write-Host "SHA256: $hash"
+
+            - name: Upload Windows artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: Acai-windows-x64
+                  if-no-files-found: error
+                  retention-days: 30
+                  path: |
+                      Acai-windows-x64.exe
+                      Acai-windows-x64.exe.sha256

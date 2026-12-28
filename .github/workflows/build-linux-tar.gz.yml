@@ -102,6 +102,7 @@ jobs:
                   mv staging acai-linux-x64
                   tar -czf package/acai-linux-x64.tar.gz acai-linux-x64
                   sha256sum package/acai-linux-x64.tar.gz | sed 's#  package/#  #' > package/acai-linux-x64.tar.gz.sha256
+                  ls -l package/acai-linux-x64.tar.gz package/acai-linux-x64.tar.gz.sha256
 
             - name: Upload Linux artifact
               uses: actions/upload-artifact@v4
@@ -110,5 +111,5 @@ jobs:
                   if-no-files-found: error
                   retention-days: 30
                   path: |
-                      acai-linux-x64.tar.gz
-                      acai-linux-x64.tar.gz.sha256
+                      package/acai-linux-x64.tar.gz
+                      package/acai-linux-x64.tar.gz.sha256

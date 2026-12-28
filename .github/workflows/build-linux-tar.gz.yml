@@ -65,7 +65,7 @@ jobs:
                   fi
 
                   PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-                  INSTALL_DIR="/opt/acai"
+                  INSTALL_DIR="/usr/share/acai"
 
                   install -d -m 0755 "${INSTALL_DIR}" "${INSTALL_DIR}/bin"
                   cp -a "${PACKAGE_DIR}/bin/." "${INSTALL_DIR}/bin/"
@@ -75,10 +75,10 @@ jobs:
                   cp -a "${PACKAGE_DIR}/README.md" "${PACKAGE_DIR}/LICENSE" "${INSTALL_DIR}/"
 
                   chmod 0755 "${INSTALL_DIR}/bin/acai" "${INSTALL_DIR}/bin/acai.updater"
-                  ln -sfn "${INSTALL_DIR}/bin/acai" /usr/local/bin/acai
-                  ln -sfn "${INSTALL_DIR}/bin/acai.updater" /usr/local/bin/acai.updater
+                  ln -sfn "${INSTALL_DIR}/bin/acai" /usr/bin/acai
 
                   echo "Acai installed in ${INSTALL_DIR}"
+                  echo "The acai executable is available at /usr/bin/acai"
                   echo "Run 'acai --help' to get started."
                   INSTALL
 
@@ -91,8 +91,8 @@ jobs:
                     exit 1
                   fi
 
-                  rm -f /usr/local/bin/acai /usr/local/bin/acai.updater
-                  rm -rf /opt/acai
+                  rm -f /usr/bin/acai /usr/local/bin/acai /usr/local/bin/acai.updater
+                  rm -rf /usr/share/acai /opt/acai
                   rm -rf "${HOME}/.local/share/Acai/update"
                   echo "Acai has been removed."
                   UNINSTALL

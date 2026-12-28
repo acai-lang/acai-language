@@ -109,7 +109,7 @@ internal static class AcaiUpdater
             options[args[index - 1][2..]] = args[index];
         }
         if (!options.ContainsKey("wait-pid") || !options.ContainsKey("install-dir"))
-            throw new ArgumentException("Usage: Acai.Updater --wait-pid <pid> --install-dir <path> --status-file <path> [--channel stable|beta]");
+            throw new ArgumentException("Usage: acai.updater --wait-pid <pid> --install-dir <path> --status-file <path> [--channel stable|beta]");
         return options;
     }
 
@@ -169,9 +169,9 @@ internal static class AcaiUpdater
     private static string GetAssetName()
     {
         if (OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.X64)
-            return "Acai-windows-x64.exe";
+            return "acai-windows-x64.exe";
         if (OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.X64)
-            return "Acai-linux-x64.tar.gz";
+            return "acai-linux-x64.tar.gz";
         if (OperatingSystem.IsMacOS() && RuntimeInformation.OSArchitecture == Architecture.Arm64)
             return "Acai-mac-arm64.pkg";
         throw new PlatformNotSupportedException($"No Acai package is defined for {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture}).");

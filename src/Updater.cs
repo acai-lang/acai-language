@@ -78,9 +78,9 @@ namespace Acai.src
             // pick file name by platform
             string fileName = osName switch
             {
-                "windows" => "Acai-windows-x64.exe",
+                "windows" => "acai-windows-x64.exe",
                 "macos" => "Acai-mac-arm64.pkg",
-                "linux" => "Acai-linux-x64.tar.gz",
+                "linux" => "acai-linux-x64.tar.gz",
                 _ => throw new InvalidOperationException("Unsupported OS for automatic download")
             };
 

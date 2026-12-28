@@ -43,8 +43,8 @@ Temporary files are removed after a successful update.
 
 Release assets use these names:
 
-- Windows: `Acai-windows-x64.exe`
-- Linux: `Acai-linux-x64.tar.gz`
+- Windows: `acai-windows-x64.exe`
+- Linux: `acai-linux-x64.tar.gz`
 
 Some Windows/Linux updates require the same administrator or user approval step used by normal software installers.
 

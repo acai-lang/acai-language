@@ -33,10 +33,10 @@ jobs:
 
             - name: Verify published files
               run: |
-                  test -f bin/Release/net10.0/linux-x64/publish/Acai
-                  test -f bin/Release/net10.0/linux-x64/publish/Acai.Updater
-                  test -f bin/Release/net10.0/linux-x64/publish/Acai.dll
-                  test -f bin/Release/net10.0/linux-x64/publish/Acai.Updater.dll
+                  test -f bin/Release/net10.0/linux-x64/publish/acai
+                  test -f bin/Release/net10.0/linux-x64/publish/acai.updater
+                  test -f bin/Release/net10.0/linux-x64/publish/acai.dll
+                  test -f bin/Release/net10.0/linux-x64/publish/acai.updater.dll
 
             - name: Package Linux installation layout
               run: |
@@ -53,9 +53,6 @@ jobs:
                   cp -a demo/*.acai staging/examples/
                   cp -a metadata/. staging/metadata/
                   cp README.md LICENSE staging/
-
-                  mv staging/bin/Acai staging/bin/acai
-                  mv staging/bin/Acai.Updater staging/bin/acai.updater
                   chmod 0755 staging/bin/acai staging/bin/acai.updater
 
                   cat > staging/install.sh <<'INSTALL'
@@ -102,16 +99,14 @@ jobs:
 
                   chmod 0755 staging/install.sh staging/uninstall.sh
                   mkdir -p package
-                  mv staging Acai-linux-x64
-                  tar -czf package/Acai-linux-x64.tar.gz Acai-linux-x64
-                  sha256sum package/Acai-linux-x64.tar.gz | sed 's#  package/#  #' > package/Acai-linux-x64.tar.gz.sha256
+                  mv staging acai-linux-x64
+                  tar -czf package/acai-linux-x64.tar.gz acai-linux-x64
+                  sha256sum package/acai-linux-x64.tar.gz | sed 's#  package/#  #' > package/acai-linux-x64.tar.gz.sha256
 
             - name: Upload Linux artifact
               uses: actions/upload-artifact@v4
               with:
-                  name: Acai-linux-x64
+                  name: acai-linux-x64
                   if-no-files-found: error
                   retention-days: 30
                   path: |
-                      package/Acai-linux-x64.tar.gz
-                      package/Acai-linux-x64.tar.gz.sha256

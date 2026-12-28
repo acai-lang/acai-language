@@ -41,10 +41,10 @@ jobs:
               shell: pwsh
               run: |
                   $required = @(
-                    "bin/Release/net10.0/win-x64/publish/Acai.exe",
-                    "bin/Release/net10.0/win-x64/publish/Acai.Updater.exe",
-                    "bin/Release/net10.0/win-x64/publish/Acai.dll",
-                    "bin/Release/net10.0/win-x64/publish/Acai.Updater.dll"
+                    "bin/Release/net10.0/win-x64/publish/acai.exe",
+                    "bin/Release/net10.0/win-x64/publish/acai.updater.exe",
+                    "bin/Release/net10.0/win-x64/publish/acai.dll",
+                    "bin/Release/net10.0/win-x64/publish/acai.updater.dll"
                   )
                   foreach ($file in $required) {
                     if (-not (Test-Path $file)) { throw "Missing publish output: $file" }
@@ -67,17 +67,17 @@ jobs:
             - name: Verify and hash installer
               shell: pwsh
               run: |
-                  $installer = Get-Item "Acai-windows-x64.exe"
+                  $installer = Get-Item "acai-windows-x64.exe"
                   $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                  Set-Content -Encoding ascii "Acai-windows-x64.exe.sha256" "${hash}  Acai-windows-x64.exe"
+                  Set-Content -Encoding ascii "acai-windows-x64.exe.sha256" "${hash}  acai-windows-x64.exe"
                   Write-Host "SHA256: $hash"
 
             - name: Upload Windows artifacts
               uses: actions/upload-artifact@v4
               with:
-                  name: Acai-windows-x64
+                  name: acai-windows-x64
                   if-no-files-found: error
                   retention-days: 30
                   path: |
-                      Acai-windows-x64.exe
-                      Acai-windows-x64.exe.sha256
+                      acai-windows-x64.exe
+                      acai-windows-x64.exe.sha256

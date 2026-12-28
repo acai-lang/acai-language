@@ -5,7 +5,7 @@ AppVersion=1.0.0
 AppPublisher=DeepIgnite
 DefaultDirName={autopf}\Acai
 DefaultGroupName=Acai 1.0
-OutputBaseFilename=Acai-windows-x64
+OutputBaseFilename=acai-windows-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 ChangesEnvironment=yes
@@ -21,8 +21,8 @@ AppCopyright=Copyright © 2026 DeepIgnite
 
 [Files]
 ; Acai and the standalone updater apphosts.
-Source: "bin\Release\net10.0\win-x64\publish\Acai.exe"; DestDir: "{app}\bin"; DestName: "acai.exe"; Flags: ignoreversion
-Source: "bin\Release\net10.0\win-x64\publish\Acai.Updater.exe"; DestDir: "{app}\bin"; DestName: "acai.updater.exe"; Flags: ignoreversion
+Source: "bin\Release\net10.0\win-x64\publish\acai.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "bin\Release\net10.0\win-x64\publish\acai.updater.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 
 ; .NET runtime libraries and all culture/resource folders belong under bin.
 Source: "bin\Release\net10.0\win-x64\publish\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
@@ -62,10 +62,10 @@ Root: HKA; Subkey: "Software\Classes\.acai\OpenWithProgids"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\DeepIgnite.Acai.acai"; ValueType: string; ValueName: ""; ValueData: "Acai File"; Flags: uninsdeletekey
 
 ; Set the custom icon ("img") shown in Windows File Explorer
-Root: HKA; Subkey: "Software\Classes\DeepIgnite.Acai.acai\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\Acai.exe,0"
+Root: HKA; Subkey: "Software\Classes\DeepIgnite.Acai.acai\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\acai.exe,0"
 
 ; Set the command to launch your program when double-clicking a .acai file
-Root: HKA; Subkey: "Software\Classes\DeepIgnite.Acai.acai\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\Acai.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\DeepIgnite.Acai.acai\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\acai.exe"" ""%1"""
 
 [Dirs]
 Name: "{localappdata}\Acai\update"; Permissions: users-full

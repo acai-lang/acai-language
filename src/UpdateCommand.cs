@@ -41,12 +41,9 @@ class UpdateCommand
 
                 var updaterSourceDirectory = AppContext.BaseDirectory;
                 var updaterName = OperatingSystem.IsWindows() ? "acai.updater.exe" : "acai.updater";
-                var originalUpdaterName = OperatingSystem.IsWindows() ? "Acai.Updater.exe" : "Acai.Updater";
                 var updaterSource = Path.Combine(updaterSourceDirectory, updaterName);
                 if (!File.Exists(updaterSource))
-                    updaterSource = Path.Combine(updaterSourceDirectory, originalUpdaterName);
-                if (!File.Exists(updaterSource))
-                    throw new FileNotFoundException($"Bundled updater not found. Expected '{updaterName}' or '{originalUpdaterName}' in {updaterSourceDirectory}.");
+                    throw new FileNotFoundException($"Bundled updater not found. Expected '{updaterName}' in {updaterSourceDirectory}.");
 
                 var updateRoot = GetUserUpdateDirectory();
                 var handoffDirectory = Path.Combine(updateRoot, "handoff-" + Guid.NewGuid().ToString("N"));

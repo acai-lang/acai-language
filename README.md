@@ -70,7 +70,7 @@ dotnet run -- update --channel stable
 dotnet run -- update --channel beta
 ```
 
-See [update documentation](docs/installing/updating.md) for channels, platform behavior, and the update matrix format.
+See [update documentation](docs/installing/updating.md) for channel selection, download locations, and platform behavior.
 
 ## Report a bug
 

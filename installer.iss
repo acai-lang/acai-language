@@ -2,6 +2,7 @@
 AppId=084AFCBE-FE9B-4AE6-A376-0798203AF227
 AppName=Acai
 AppVersion=1.0.0
+AllowDowngrading=yes
 AppPublisher=DeepIgnite
 DefaultDirName={autopf}\Acai
 DefaultGroupName=Acai 1.0

@@ -36,6 +36,7 @@ internal static class AcaiUpdater
             var channel = options.TryGetValue("channel", out var requestedChannel)
                 ? requestedChannel.ToLowerInvariant()
                 : currentVersion.Contains("-beta.", StringComparison.OrdinalIgnoreCase) ? "beta" : "stable";
+            var channelWasExplicitlyRequested = options.ContainsKey("channel");
             if (channel is not ("beta" or "stable"))
                 throw new ArgumentException("Channel must be 'stable' or 'beta'.");
 
@@ -46,7 +47,9 @@ internal static class AcaiUpdater
 
             var release = await GetLatestReleaseAsync(client, channel);
             var targetVersion = release.TagName;
-            if (!IsTargetNewer(currentVersion, targetVersion))
+            var sameVersion = !IsTargetNewer(currentVersion, targetVersion) &&
+                              !IsTargetNewer(targetVersion, currentVersion);
+            if (sameVersion || (!channelWasExplicitlyRequested && !IsTargetNewer(currentVersion, targetVersion)))
             {
                 WriteStatus(statusFile, "up-to-date:" + currentVersion);
                 Console.WriteLine($"Acai {currentVersion} is already on the newest {channel} version ({targetVersion}).");
@@ -68,9 +71,9 @@ internal static class AcaiUpdater
             WriteStatus(statusFile, "update-ready:" + targetVersion);
             await WaitForParentExitAsync(parentPid);
 
-            var workDirectory = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "payload");
-            Directory.CreateDirectory(workDirectory);
-            var downloadPath = Path.Combine(workDirectory, assetName);
+            var downloadsDirectory = GetDownloadsDirectory();
+            Directory.CreateDirectory(downloadsDirectory);
+            var downloadPath = Path.Combine(downloadsDirectory, assetName);
             await DownloadToFileAsync(client, asset.BrowserDownloadUrl, downloadPath);
 
             if (OperatingSystem.IsWindows())
@@ -91,6 +94,7 @@ internal static class AcaiUpdater
             }
 
             Console.WriteLine($"Acai update to {targetVersion} finished.");
+            Console.WriteLine($"Downloaded package: {downloadPath}");
             WriteStatus(GetStatusFileArgument(args), "updated:" + targetVersion);
             return 0;
         }
@@ -158,10 +162,13 @@ internal static class AcaiUpdater
         var prereleases = betaDocument.RootElement
             .EnumerateArray()
             .Select(ParseRelease)
-            .Where(candidate => candidate.IsPrerelease && !candidate.IsDraft)
+            .Where(candidate =>
+                candidate.IsPrerelease &&
+                !candidate.IsDraft &&
+                candidate.TagName.Contains("-beta.", StringComparison.OrdinalIgnoreCase))
             .ToArray();
         if (prereleases.Length == 0)
-            throw new InvalidOperationException("No published beta releases were found on GitHub.");
+            throw new InvalidOperationException("No published beta releases (tags containing '-beta.') were found on GitHub.");
 
         return prereleases
             .Aggregate((latest, candidate) =>
@@ -241,6 +248,33 @@ internal static class AcaiUpdater
         throw new PlatformNotSupportedException($"No Acai package is defined for {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture}).");
     }
 
+    private static string GetDownloadsDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Acai",
+                "downloads");
+
+        if (OperatingSystem.IsLinux())
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".local",
+                "share",
+                "Acai",
+                "downloads");
+
+        if (OperatingSystem.IsMacOS())
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library",
+                "Application Support",
+                "Acai",
+                "downloads");
+
+        throw new PlatformNotSupportedException($"No Acai downloads directory is defined for {RuntimeInformation.OSDescription}.");
+    }
+
     private static async Task RunWindowsInstallerAsync(string packagePath)
     {
         var installer = new ProcessStartInfo(packagePath) { UseShellExecute = true, Verb = "runas" };
@@ -300,7 +334,6 @@ internal static class AcaiUpdater
         finally
         {
             try { Directory.Delete(stagingDirectory, recursive: true); } catch { }
-            try { File.Delete(archivePath); } catch { }
         }
     }
 

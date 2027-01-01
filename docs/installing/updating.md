@@ -1,6 +1,6 @@
 # Updating Acai
 
-Acai 1.0.0 includes a standalone updater that exits Acai, downloads the selected package, and replaces the installed files after elevation/permission approval.
+Acai includes a standalone updater that checks GitHub Releases, downloads the selected platform package, and installs it after the required approval.
 
 ## Update automatically
 
@@ -22,6 +22,8 @@ acai update --channel stable
 acai update --channel beta
 ```
 
+An explicitly selected channel follows that channel's latest release even if switching from stable to beta means installing a lower version number. For example, selecting beta downloads the newest published beta release.
+
 ## If no update is available
 
 The updater exits normally and Acai reports:
@@ -32,12 +34,12 @@ Acai is already on the newest version (...)
 
 ## Download locations
 
-The updater keeps temporary update files under:
+Downloaded release packages are saved and retained under:
 
-- Windows: `%LOCALAPPDATA%\Acai\update`
-- Linux: `~/.local/share/Acai/update`
+- Windows: `%LOCALAPPDATA%\Acai\downloads`
+- Linux: `~/.local/share/Acai/downloads`
 
-Temporary files are removed after a successful update.
+The updater's temporary handoff files are kept separately under the `update` directory.
 
 ## Platform packages
 
@@ -51,8 +53,8 @@ Some Windows/Linux updates require the same administrator or user approval step 
 ## Troubleshooting
 
 - Check that `metadata/VERSION` exists in the installed Acai directory.
-- Confirm the selected channel has a valid latest-version entry in the release matrix.
-- Keep the bundled `Acai.Updater` executable and its runtime files with Acai.
+- Confirm that the selected GitHub release includes the platform package shown above.
+- Keep `acai.updater` and its bundled .NET runtime files with Acai.
 
 ## Navigation
 

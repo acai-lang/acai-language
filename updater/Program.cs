@@ -3,16 +3,14 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 return await AcaiUpdater.RunAsync(args);
 
 internal static class AcaiUpdater
 {
     private const int ExitUpToDate = 10;
-    private const string MatrixUrl = "https://raw.githubusercontent.com/acai-lang/acai-language/refs/heads/main/upgrade-matrix.txt";
-    private const string MatrixFallbackUrl = "https://raw.githubusercontent.com/acai-lang/acai-language/main/upgrade-matrix.txt";
-    private const string Owner = "acai-lang";
-    private const string Repository = "acai-language";
+    private const string ReleasesApiUrl = "https://api.github.com/repos/acai-lang/acai-language/releases";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -44,13 +42,10 @@ internal static class AcaiUpdater
             Console.WriteLine($"Acai updater: {currentVersion} ({channel})");
             using var client = new HttpClient();
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("AcaiUpdater", "1.0"));
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-            var matrix = await DownloadMatrixAsync(client);
-            var latestKey = channel == "beta" ? "latest-beta" : "latest";
-            if (!matrix.TryGetValue(latestKey, out var targetVersion) || string.IsNullOrWhiteSpace(targetVersion))
-                throw new InvalidDataException($"The update matrix does not define '{latestKey}'.");
-
-            targetVersion = targetVersion.Trim();
+            var release = await GetLatestReleaseAsync(client, channel);
+            var targetVersion = release.TagName;
             if (!IsTargetNewer(currentVersion, targetVersion))
             {
                 WriteStatus(statusFile, "up-to-date:" + currentVersion);
@@ -58,15 +53,25 @@ internal static class AcaiUpdater
                 return ExitUpToDate;
             }
 
+            var assetName = GetAssetName();
+            var asset = release.Assets.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, assetName, StringComparison.OrdinalIgnoreCase));
+            if (asset is null)
+            {
+                var availableAssets = release.Assets.Count == 0
+                    ? "(none listed)"
+                    : string.Join(", ", release.Assets.Select(candidate => candidate.Name));
+                throw new FileNotFoundException(
+                    $"Release '{targetVersion}' does not contain the required asset '{assetName}'. Available assets: {availableAssets}.");
+            }
+
             WriteStatus(statusFile, "update-ready:" + targetVersion);
             await WaitForParentExitAsync(parentPid);
 
-            var assetName = GetAssetName();
-            var assetUrl = $"https://github.com/acai-lang/acai-language/releases/download/{Uri.EscapeDataString(targetVersion)}/{assetName}";
             var workDirectory = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "payload");
             Directory.CreateDirectory(workDirectory);
             var downloadPath = Path.Combine(workDirectory, assetName);
-            await DownloadToFileAsync(client, assetUrl, downloadPath);
+            await DownloadToFileAsync(client, asset.BrowserDownloadUrl, downloadPath);
 
             if (OperatingSystem.IsWindows())
             {
@@ -127,40 +132,99 @@ internal static class AcaiUpdater
         }
     }
 
-    private static async Task<Dictionary<string, string>> DownloadMatrixAsync(HttpClient client)
+    private static async Task<GitHubRelease> GetLatestReleaseAsync(HttpClient client, string channel)
     {
-        using var response = await client.GetAsync(MatrixUrl, HttpCompletionOption.ResponseHeadersRead);
-        if (!response.IsSuccessStatusCode)
+        if (channel == "stable")
         {
-            using var fallbackResponse = await client.GetAsync(MatrixFallbackUrl, HttpCompletionOption.ResponseHeadersRead);
-            fallbackResponse.EnsureSuccessStatusCode();
-            return await ParseMatrixResponseAsync(fallbackResponse);
+            using var response = await client.GetAsync(
+                ReleasesApiUrl + "/latest",
+                HttpCompletionOption.ResponseHeadersRead);
+            await EnsureGitHubSuccessAsync(response);
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            var release = ParseRelease(document.RootElement);
+            if (release.IsPrerelease)
+                throw new InvalidDataException($"GitHub returned prerelease '{release.TagName}' for the stable channel.");
+            return release;
         }
-        response.EnsureSuccessStatusCode();
-        return await ParseMatrixResponseAsync(response);
+
+        using var betaResponse = await client.GetAsync(
+            ReleasesApiUrl + "?per_page=100",
+            HttpCompletionOption.ResponseHeadersRead);
+        await EnsureGitHubSuccessAsync(betaResponse);
+        using var betaDocument = await JsonDocument.ParseAsync(await betaResponse.Content.ReadAsStreamAsync());
+        if (betaDocument.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GitHub returned an unexpected release list response.");
+
+        var prereleases = betaDocument.RootElement
+            .EnumerateArray()
+            .Select(ParseRelease)
+            .Where(candidate => candidate.IsPrerelease && !candidate.IsDraft)
+            .ToArray();
+        if (prereleases.Length == 0)
+            throw new InvalidOperationException("No published beta releases were found on GitHub.");
+
+        return prereleases
+            .Aggregate((latest, candidate) =>
+                IsTargetNewer(latest.TagName, candidate.TagName) ? candidate : latest);
     }
 
-    private static async Task<Dictionary<string, string>> ParseMatrixResponseAsync(HttpResponseMessage response)
+    private static GitHubRelease ParseRelease(JsonElement element)
     {
-        await using var stream = await response.Content.ReadAsStreamAsync();
-        using var reader = new StreamReader(stream);
-        var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        while (await reader.ReadLineAsync() is { } line)
+        var tagName = GetRequiredString(element, "tag_name");
+        var isPrerelease = element.TryGetProperty("prerelease", out var prereleaseElement) &&
+                           prereleaseElement.ValueKind == JsonValueKind.True;
+        var isDraft = element.TryGetProperty("draft", out var draftElement) &&
+                      draftElement.ValueKind == JsonValueKind.True;
+        if (!element.TryGetProperty("assets", out var assetsElement) || assetsElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"GitHub release '{tagName}' did not include an assets array.");
+
+        var assets = assetsElement.EnumerateArray().Select(asset =>
         {
-            line = line.Trim();
-            if (line.Length == 0 || line.StartsWith('#')) continue;
-            var equalsIndex = line.IndexOf('=');
-            if (equalsIndex <= 0) continue;
-            entries[line[..equalsIndex].Trim()] = line[(equalsIndex + 1)..].Trim();
+            var name = GetRequiredString(asset, "name");
+            var downloadUrl = GetRequiredString(asset, "browser_download_url");
+            if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidDataException($"GitHub release asset '{name}' has an invalid download URL.");
+            return new GitHubReleaseAsset(name, uri.ToString());
+        }).ToArray();
+
+        return new GitHubRelease(tagName, isPrerelease, isDraft, assets);
+    }
+
+    private static string GetRequiredString(JsonElement element, string propertyName)
+    {
+        if (!element.TryGetProperty(propertyName, out var property) ||
+            property.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(property.GetString()))
+        {
+            throw new InvalidDataException($"GitHub release response is missing '{propertyName}'.");
         }
-        return entries;
+
+        return property.GetString()!;
+    }
+
+    private static async Task EnsureGitHubSuccessAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+
+        var message = response.StatusCode == System.Net.HttpStatusCode.Forbidden &&
+                      response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) &&
+                      remaining.FirstOrDefault() == "0"
+            ? "GitHub API rate limit is exhausted. Try again later."
+            : $"GitHub Releases API returned HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).";
+
+        throw new HttpRequestException(message, null, response.StatusCode);
     }
 
     private static async Task DownloadToFileAsync(HttpClient client, string url, string path)
     {
         Console.WriteLine($"Downloading {url}");
         using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"Release asset download failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}): {url}",
+                null,
+                response.StatusCode);
         await using var source = await response.Content.ReadAsStreamAsync();
         await using var destination = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
         await source.CopyToAsync(destination);
@@ -331,4 +395,12 @@ internal static class AcaiUpdater
         }
         return null;
     }
+
+    private sealed record GitHubRelease(
+        string TagName,
+        bool IsPrerelease,
+        bool IsDraft,
+        IReadOnlyList<GitHubReleaseAsset> Assets);
+
+    private sealed record GitHubReleaseAsset(string Name, string BrowserDownloadUrl);
 }

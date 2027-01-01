@@ -116,9 +116,8 @@ class UpdateCommand
                 }
                 else if (status?.StartsWith("error:", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine(status["error:".Length..]);
-                    Console.ResetColor();
+                    // The helper writes its detailed error to the shared console.
+                    // Avoid printing the same message again from the parent process.
                 }
                 else
                 {

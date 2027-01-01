@@ -14,7 +14,7 @@ This changelog records Acai releases in reverse chronological order.
 
 - Introduced a secure updater and fresh-install workflow for channel-based installs (`stable` / `beta`).
 - Added staged patch application and binary assembly to safely update running executables.
-- Added `upgrade-matrix.txt` support: plain `key=value` manifests for chained patches and channel tags.
+- Update checks use GitHub's Releases REST API to select the latest stable or beta release and its platform asset.
 - Platform-aware installers/extractors: Windows `.exe`, Linux `.tar.gz` are supported for fresh installs.
 - Improvements: `metadata/VERSION` is now used as the single source of truth for local versioning; docs updated with upgrade instructions.
 

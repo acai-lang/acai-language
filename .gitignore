@@ -14,8 +14,7 @@ artifacts/
 /demo/native-compiler-linux
 /demo/native-compiler-linux.o
 
-# Downloaded and extracted third-party toolchains
-/tools/toolchains/
+# Bundled TCC toolchains are required by the Windows and Linux release builds.
 manifests/
 
 # IDE and local environment files

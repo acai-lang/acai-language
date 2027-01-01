@@ -37,6 +37,11 @@ jobs:
                   test -f bin/Release/net10.0/linux-x64/publish/acai.updater
                   test -f bin/Release/net10.0/linux-x64/publish/acai.dll
                   test -f bin/Release/net10.0/linux-x64/publish/acai.updater.dll
+                  test -f bin/Release/net10.0/linux-x64/publish/libcoreclr.so
+                  test -f bin/Release/net10.0/linux-x64/publish/libhostfxr.so
+                  test -x tools/toolchains/tcc/linux/tcc
+                  test -d tools/toolchains/tcc/linux/include
+                  test -d tools/toolchains/tcc/linux/lib/tcc
 
             - name: Package Linux installation layout
               run: |
@@ -46,14 +51,16 @@ jobs:
                     staging/bin \
                     staging/docs \
                     staging/examples \
-                    staging/metadata
+                    staging/metadata \
+                    staging/tools/tcc/linux
 
                   cp -a bin/Release/net10.0/linux-x64/publish/. staging/bin/
                   cp -a docs/. staging/docs/
                   cp -a demo/*.acai staging/examples/
                   cp -a metadata/. staging/metadata/
+                  cp -a tools/toolchains/tcc/linux/. staging/tools/tcc/linux/
                   cp README.md LICENSE staging/
-                  chmod 0755 staging/bin/acai staging/bin/acai.updater
+                  chmod 0755 staging/bin/acai staging/bin/acai.updater staging/tools/tcc/linux/tcc
 
                   cat > staging/install.sh <<'INSTALL'
                   #!/usr/bin/env bash
@@ -67,11 +74,12 @@ jobs:
                   PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
                   INSTALL_DIR="/usr/share/acai"
 
-                  install -d -m 0755 "${INSTALL_DIR}" "${INSTALL_DIR}/bin"
+                  install -d -m 0755 "${INSTALL_DIR}" "${INSTALL_DIR}/bin" "${INSTALL_DIR}/tools"
                   cp -a "${PACKAGE_DIR}/bin/." "${INSTALL_DIR}/bin/"
                   cp -a "${PACKAGE_DIR}/docs" "${INSTALL_DIR}/"
                   cp -a "${PACKAGE_DIR}/examples" "${INSTALL_DIR}/"
                   cp -a "${PACKAGE_DIR}/metadata" "${INSTALL_DIR}/"
+                  cp -a "${PACKAGE_DIR}/tools/." "${INSTALL_DIR}/tools/"
                   cp -a "${PACKAGE_DIR}/README.md" "${PACKAGE_DIR}/LICENSE" "${INSTALL_DIR}/"
 
                   chmod 0755 "${INSTALL_DIR}/bin/acai" "${INSTALL_DIR}/bin/acai.updater"

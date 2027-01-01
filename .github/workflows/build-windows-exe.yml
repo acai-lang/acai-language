@@ -39,7 +39,13 @@ jobs:
                     "bin/Release/net10.0/win-x64/publish/acai.exe",
                     "bin/Release/net10.0/win-x64/publish/acai.updater.exe",
                     "bin/Release/net10.0/win-x64/publish/acai.dll",
-                    "bin/Release/net10.0/win-x64/publish/acai.updater.dll"
+                    "bin/Release/net10.0/win-x64/publish/acai.updater.dll",
+                    "bin/Release/net10.0/win-x64/publish/coreclr.dll",
+                    "bin/Release/net10.0/win-x64/publish/hostfxr.dll",
+                    "tools/toolchains/tcc/windows/tcc.exe",
+                    "tools/toolchains/tcc/windows/libtcc.dll",
+                    "tools/toolchains/tcc/windows/include/stdio.h",
+                    "tools/toolchains/tcc/windows/lib/libtcc1-64.a"
                   )
                   foreach ($file in $required) {
                     if (-not (Test-Path $file)) { throw "Missing publish output: $file" }

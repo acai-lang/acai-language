@@ -109,7 +109,7 @@ namespace Acai.src
             await DownloadToPathAsync(client, downloadUrl, downloadedAssetPath);
 
             // optional checksums
-            var checksumsUrl = $"https://github.com/{owner}/{repo}/releases/download/{selectedTag}/checksums.txt";
+            var checksumsUrl = $"https://github.com/acai-lang/acai-language/releases/download/{selectedTag}/checksums.txt";
             var checksumPath = Path.Combine(updateFolder, "checksums.txt");
             try
             {
@@ -146,7 +146,6 @@ namespace Acai.src
         private static string GetTargetOsName()
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return "windows";
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return "macos";
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return "linux";
             return "unknown";
         }

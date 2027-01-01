@@ -38,7 +38,7 @@ dotnet run -- demo/example.acai
 
 ## Compile a native executable
 
-The `compile` command translates supported Acai source to C, compiles that C to an object file, then links a platform-native executable. The output format is provided by the selected native toolchain (PE on Windows, Mach-O on macOS, ELF on Linux).
+The `compile` command translates supported Acai source to C, compiles that C to an object file, then links a platform-native executable (PE on Windows, ELF on Linux).
 
 ```powershell
 dotnet run -- compile demo/native-compiler.acai
@@ -51,13 +51,9 @@ dotnet run -- compile demo/native-compiler.acai --output build/native-demo.exe
 dotnet run -- compile demo/native-compiler.acai --emit-c --output build/native-demo
 ```
 
-Native compilation requires a C compiler and linker:
+The Windows and Linux release packages include the matching Tiny C Compiler (TCC), so native compilation does not require users to install a separate C toolchain. Acai searches for bundled TCC by default. Set `CC` or pass `--cc` to use another compiler. Extra linker arguments can be passed with `--link-args`.
 
-- Windows: MSVC Build Tools (`cl.exe`), available from a Developer Command Prompt.
-- macOS: Clang from Xcode Command Line Tools.
-- Linux: GCC or Clang.
-
-By default, Acai uses `CC` if set, otherwise `cl` on Windows or `cc` on macOS/Linux. Override the compiler with `--cc`. Extra linker arguments can be passed with `--link-args`.
+Release builds are self-contained and include the .NET runtime for both Acai and its updater. Users do not need to install .NET to run the packaged application. Building Acai from source requires the .NET 10 SDK.
 
 The native compiler currently supports `show`, `set`, numbers, strings, simple variable interpolation, arithmetic, comparisons, `call input(...)`, `if/else`, `repeat while/until`, and `for` loops. Functions, classes, imports, object properties, and loop control statements are not yet implemented in the native backend. Use the interpreter for programs that need those features.
 

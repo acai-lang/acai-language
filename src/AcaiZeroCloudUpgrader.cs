@@ -398,7 +398,6 @@ namespace Acai.src
             string fileName = osName switch
             {
                 "windows" => "acai-windows-x64.exe",
-                "macos" => "Acai-mac-arm64.pkg",
                 "linux" => "acai-linux-x64.tar.gz",
                 _ => throw new InvalidOperationException("Unsupported OS for automatic download")
             };
@@ -432,28 +431,6 @@ namespace Acai.src
                     throw new InvalidOperationException($"Installer exited with code {p.ExitCode}");
                 return;
             }
-
-            if (osName == "macos")
-            {
-                if (assetPath.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase))
-                {
-                    var start = new ProcessStartInfo
-                    {
-                        FileName = "installer",
-                        Arguments = $"-pkg \"{assetPath}\" -target /",
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                    };
-                    var p = Process.Start(start);
-                    p?.WaitForExit();
-                    if (p != null && p.ExitCode != 0)
-                        throw new InvalidOperationException($"macOS installer exited with code {p.ExitCode}");
-                    return;
-                }
-                throw new InvalidOperationException("Unsupported macOS asset type for automatic install");
-            }
-
             if (osName == "linux")
             {
                 if (assetPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))

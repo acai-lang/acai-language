@@ -20,26 +20,11 @@ UninstallIconFile=acai.ico
 AppCopyright=Copyright © 2026 DeepIgnite
 
 [Files]
-; Acai and the standalone updater apphosts.
-Source: "bin\Release\net10.0\win-x64\publish\acai.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "bin\Release\net10.0\win-x64\publish\acai.updater.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+; Includes Acai, its updater, and all self-contained .NET runtime files.
+Source: "bin\Release\net10.0\win-x64\publish\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; .NET runtime libraries and all culture/resource folders belong under bin.
-Source: "bin\Release\net10.0\win-x64\publish\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "bin\Release\net10.0\win-x64\publish\*.json"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "bin\Release\net10.0\win-x64\publish\cs\*"; DestDir: "{app}\bin\cs"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\de\*"; DestDir: "{app}\bin\de"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\es\*"; DestDir: "{app}\bin\es"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\fr\*"; DestDir: "{app}\bin\fr"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\it\*"; DestDir: "{app}\bin\it"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\ja\*"; DestDir: "{app}\bin\ja"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\ko\*"; DestDir: "{app}\bin\ko"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\pl\*"; DestDir: "{app}\bin\pl"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\pt-BR\*"; DestDir: "{app}\bin\pt-BR"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\ru\*"; DestDir: "{app}\bin\ru"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\tr\*"; DestDir: "{app}\bin\tr"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\zh-Hans\*"; DestDir: "{app}\bin\zh-Hans"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\Release\net10.0\win-x64\publish\zh-Hant\*"; DestDir: "{app}\bin\zh-Hant"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Include the Windows TCC distribution used by `acai compile`.
+Source: "tools\toolchains\tcc\windows\*"; DestDir: "{app}\tools\tcc\windows"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; Root documentation, license, icon, and metadata.
 Source: "README.md"; DestDir: "{app}"; Flags: isreadme

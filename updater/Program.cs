@@ -62,7 +62,7 @@ internal static class AcaiUpdater
             await WaitForParentExitAsync(parentPid);
 
             var assetName = GetAssetName();
-            var assetUrl = $"https://github.com/{Owner}/{Repository}/releases/download/{Uri.EscapeDataString(targetVersion)}/{assetName}";
+            var assetUrl = $"https://github.com/acai-lang/acai-language/releases/download/{Uri.EscapeDataString(targetVersion)}/{assetName}";
             var workDirectory = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "payload");
             Directory.CreateDirectory(workDirectory);
             var downloadPath = Path.Combine(workDirectory, assetName);
@@ -207,20 +207,31 @@ internal static class AcaiUpdater
             await using (var gzip = new GZipStream(file, CompressionMode.Decompress))
                 TarFile.ExtractToDirectory(gzip, stagingDirectory, overwriteFiles: false);
 
-            var stagedExe = Directory.GetFiles(stagingDirectory, "Acai", SearchOption.AllDirectories).FirstOrDefault()
-                ?? Directory.GetFiles(stagingDirectory, "acai", SearchOption.AllDirectories).FirstOrDefault();
-            if (stagedExe is null)
-                throw new InvalidDataException("The Linux package did not contain an Acai executable.");
+            var payloadRoot = Directory.GetFiles(stagingDirectory, "VERSION", SearchOption.AllDirectories)
+                .Select(versionPath => Directory.GetParent(Path.GetDirectoryName(versionPath)!)?.FullName)
+                .FirstOrDefault(root =>
+                    root is not null &&
+                    File.Exists(Path.Combine(root, "bin", "acai")) &&
+                    File.Exists(Path.Combine(root, "bin", "acai.updater")));
+            if (payloadRoot is null)
+                throw new InvalidDataException("The Linux package did not contain metadata/VERSION and the expected bin/acai executables.");
 
-            var payloadRoot = Path.GetDirectoryName(stagedExe)!;
             await CopyDirectoryAsync(payloadRoot, installDirectory);
             var installedVersion = Path.Combine(installDirectory, "metadata", "VERSION");
             if (!File.Exists(installedVersion) || !string.Equals((await File.ReadAllTextAsync(installedVersion)).Trim(), targetVersion, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The extracted package did not install the expected version metadata.");
 
-            var executablePath = Path.Combine(installDirectory, Path.GetFileName(stagedExe));
             if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(executablePath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            {
+                var executableMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                                     UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                                     UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+                File.SetUnixFileMode(Path.Combine(installDirectory, "bin", "acai"), executableMode);
+                File.SetUnixFileMode(Path.Combine(installDirectory, "bin", "acai.updater"), executableMode);
+                var tccExecutable = Path.Combine(installDirectory, "tools", "tcc", "linux", "tcc");
+                if (File.Exists(tccExecutable))
+                    File.SetUnixFileMode(tccExecutable, executableMode);
+            }
         }
         finally
         {
@@ -241,6 +252,15 @@ internal static class AcaiUpdater
             await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
             await using var output = new FileStream(destinationFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
             await input.CopyToAsync(output);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(destinationFile, File.GetUnixFileMode(file));
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories).OrderByDescending(path => path.Length))
+                File.SetUnixFileMode(
+                    Path.Combine(destination, Path.GetRelativePath(source, directory)),
+                    File.GetUnixFileMode(directory));
         }
     }
 

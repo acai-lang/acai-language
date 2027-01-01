@@ -48,13 +48,20 @@ class UpdateCommand
                 var updateRoot = GetUserUpdateDirectory();
                 var handoffDirectory = Path.Combine(updateRoot, "handoff-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(handoffDirectory);
-                foreach (var file in Directory.EnumerateFiles(updaterSourceDirectory, "*", SearchOption.TopDirectoryOnly))
+                foreach (var directory in Directory.EnumerateDirectories(updaterSourceDirectory, "*", SearchOption.AllDirectories))
                 {
-                    if (Path.GetFileName(file).StartsWith("Acai.Updater", StringComparison.OrdinalIgnoreCase) ||
-                        Path.GetFileName(file).StartsWith("acai.updater", StringComparison.OrdinalIgnoreCase) ||
-                        Path.GetExtension(file).Equals(".dll", StringComparison.OrdinalIgnoreCase) ||
-                        Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
-                        File.Copy(file, Path.Combine(handoffDirectory, Path.GetFileName(file)), overwrite: true);
+                    var relativeDirectory = Path.GetRelativePath(updaterSourceDirectory, directory);
+                    Directory.CreateDirectory(Path.Combine(handoffDirectory, relativeDirectory));
+                }
+
+                foreach (var file in Directory.EnumerateFiles(updaterSourceDirectory, "*", SearchOption.AllDirectories))
+                {
+                    var relativePath = Path.GetRelativePath(updaterSourceDirectory, file);
+                    var handoffFile = Path.Combine(handoffDirectory, relativePath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(handoffFile)!);
+                    File.Copy(file, handoffFile, overwrite: true);
+                    if (!OperatingSystem.IsWindows())
+                        File.SetUnixFileMode(handoffFile, File.GetUnixFileMode(file));
                 }
 
                 var updaterCopy = Path.Combine(handoffDirectory, Path.GetFileName(updaterSource));

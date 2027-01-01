@@ -44,12 +44,16 @@ public sealed class NativeCompiler
         var objectPath = Path.ChangeExtension(fullOutput, OperatingSystem.IsWindows() ? ".obj" : ".o");
         await File.WriteAllTextAsync(cPath, cSource, new UTF8Encoding(false));
 
-        compilerPath ??= Environment.GetEnvironmentVariable("CC");
-        compilerPath ??= OperatingSystem.IsWindows() ? "cl" : "cc";
-        var isMsvc = OperatingSystem.IsWindows() && Path.GetFileNameWithoutExtension(compilerPath)
+        var compilerOverride = compilerPath ?? Environment.GetEnvironmentVariable("CC");
+        var bundledTcc = string.IsNullOrWhiteSpace(compilerOverride) ? FindBundledTcc() : null;
+        compilerPath = compilerOverride ?? bundledTcc?.Executable ?? (OperatingSystem.IsWindows() ? "cl" : "cc");
+        var isTcc = Path.GetFileNameWithoutExtension(compilerPath).Contains("tcc", StringComparison.OrdinalIgnoreCase);
+        var isMsvc = !isTcc && OperatingSystem.IsWindows() && Path.GetFileNameWithoutExtension(compilerPath)
             .Equals("cl", StringComparison.OrdinalIgnoreCase);
 
         var compile = new ProcessStartInfo(compilerPath) { UseShellExecute = false };
+        if (isTcc && bundledTcc is not null)
+            AddTccSearchPaths(compile, bundledTcc.Value.Root);
         if (isMsvc)
         {
             compile.ArgumentList.Add("/nologo");
@@ -59,8 +63,11 @@ public sealed class NativeCompiler
         }
         else
         {
-            compile.ArgumentList.Add("-std=c11");
-            compile.ArgumentList.Add("-O2");
+            if (!isTcc)
+            {
+                compile.ArgumentList.Add("-std=c11");
+                compile.ArgumentList.Add("-O2");
+            }
             compile.ArgumentList.Add("-c");
             compile.ArgumentList.Add(cPath);
             compile.ArgumentList.Add("-o");
@@ -70,6 +77,8 @@ public sealed class NativeCompiler
         await RunProcessAsync(compile, "C compilation");
 
         var link = new ProcessStartInfo(compilerPath) { UseShellExecute = false };
+        if (isTcc && bundledTcc is not null)
+            AddTccSearchPaths(link, bundledTcc.Value.Root);
         if (isMsvc)
         {
             link.ArgumentList.Add("/nologo");
@@ -92,6 +101,60 @@ public sealed class NativeCompiler
         Console.WriteLine($"Object file: {objectPath}");
     }
 
+    private static (string Executable, string Root)? FindBundledTcc()
+    {
+        var platformDirectory = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : null;
+        if (platformDirectory is null)
+            return null;
+
+        var executableName = OperatingSystem.IsWindows() ? "tcc.exe" : "tcc";
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                roots.Add(directory.FullName);
+                directory = directory.Parent;
+            }
+        }
+
+        foreach (var root in roots)
+        {
+            foreach (var relative in new[]
+            {
+                Path.Combine("tools", "tcc", platformDirectory),
+                Path.Combine("tools", "toolchains", "tcc", platformDirectory),
+            })
+            {
+                var tccRoot = Path.Combine(root, relative);
+                var executable = Path.Combine(tccRoot, executableName);
+                if (File.Exists(executable) &&
+                    Directory.Exists(Path.Combine(tccRoot, "include")) &&
+                    Directory.Exists(Path.Combine(tccRoot, "lib")))
+                    return (executable, tccRoot);
+            }
+        }
+
+        return null;
+    }
+
+    private static void AddTccSearchPaths(ProcessStartInfo startInfo, string tccRoot)
+    {
+        startInfo.ArgumentList.Add("-B" + tccRoot);
+        startInfo.ArgumentList.Add("-I");
+        startInfo.ArgumentList.Add(Path.Combine(tccRoot, "include"));
+        startInfo.ArgumentList.Add("-L");
+        startInfo.ArgumentList.Add(Path.Combine(tccRoot, "lib"));
+        if (OperatingSystem.IsLinux())
+        {
+            startInfo.ArgumentList.Add("-I");
+            startInfo.ArgumentList.Add(Path.Combine(tccRoot, "lib", "tcc", "include"));
+            startInfo.ArgumentList.Add("-L");
+            startInfo.ArgumentList.Add(Path.Combine(tccRoot, "lib", "tcc"));
+        }
+    }
+
     private static async Task RunProcessAsync(ProcessStartInfo startInfo, string phase)
     {
         using var process = new Process { StartInfo = startInfo };
@@ -103,7 +166,7 @@ public sealed class NativeCompiler
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            throw new InvalidOperationException($"Could not start native compiler '{startInfo.FileName}'. Install a C toolchain (MSVC Build Tools on Windows, Clang/GCC on macOS/Linux) or pass --cc. {exception.Message}", exception);
+            throw new InvalidOperationException($"Could not start native compiler '{startInfo.FileName}'. Acai searches for its bundled TCC first; set CC or pass --cc to use another C toolchain. {exception.Message}", exception);
         }
 
         var stdoutTask = process.StandardOutput.ReadToEndAsync();

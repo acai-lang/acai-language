@@ -5,11 +5,10 @@ Classes bundle constructor parameters and setup code.
 ## Define a class
 
 ```acai
-make class Person (name, age = 0) then
+make class Person(name, age = 0)
     set self.name to name
     set self.age to age
     show "Created {self.name} age {self.age}"
-end
 ```
 
 ## Create an instance

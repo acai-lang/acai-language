@@ -4,12 +4,16 @@ Acai is a human-friendly language for scripts and small programs.
 
 ## Acai syntax
 
-Acai uses readable keywords instead of braces or semicolons:
+Acai uses indentation to group blocks instead of braces or semicolons:
 
 ```acai
 set name to "Acai"
 show "Hello {name}!"
+if name == "Acai"
+    show "Welcome!"
 ```
+
+Indent with spaces or tabs (tabs count as four spaces). Keep indentation levels consistent. Parentheses remain for function arguments and math grouping.
 
 Comments can use `#` or `/* ... */`:
 

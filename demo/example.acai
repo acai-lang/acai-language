@@ -18,10 +18,9 @@ set color to call input("What's your favorite color? ")
 show "You said: {color}"
 
 set x to 5
-if x < 3 then
+if x < 3
     show "x is less than 3"
-else if x == 5 then
+else if x == 5
     show "x equals five (else if triggered)"
 else
     show "x is something else"
-end

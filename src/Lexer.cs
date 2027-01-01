@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Text;
 
 namespace Acai.src;
@@ -9,238 +7,271 @@ public class Lexer
     private readonly string _source;
     private int _position;
     private readonly List<Token> _tokens = new();
+    private readonly Stack<int> _indentation = new();
 
     public Lexer(string source)
     {
-        _source = source.Replace("\r", string.Empty);
-        _position = 0;
+        _source = RemoveComments(source.Replace("\r", string.Empty));
+        _indentation.Push(0);
     }
 
     public IReadOnlyList<Token> Tokenize()
     {
         while (!IsAtEnd())
         {
-            SkipWhitespace();
-            if (IsAtEnd())
+            if (AtLineStart())
             {
-                break;
+                ReadIndentation();
+                if (IsAtEnd()) break;
+                if (Peek() == '\n')
+                {
+                    Advance();
+                    continue;
+                }
             }
 
-            var current = Peek();
-
-            if (current == '#')
+            if (Peek() == ' ' || Peek() == '\t')
             {
-                SkipLineComment();
+                Advance();
                 continue;
             }
 
-            if (current == '/' && PeekNext() == '*')
+            if (Peek() == '\n')
             {
-                SkipBlockComment();
+                _tokens.Add(new Token(TokenType.NewLine, "\n"));
+                Advance();
                 continue;
             }
 
-            if ((current == 'r' || current == 'R') && PeekNext() == '"')
-            {
-                ReadRawString();
-                continue;
-            }
+            ReadToken();
+        }
 
-            if (char.IsLetter(current))
-            {
-                ReadWord();
-                continue;
-            }
-
-            if (char.IsDigit(current))
-            {
-                ReadNumber();
-                continue;
-            }
-
-            if (current == '"')
-            {
-                ReadString();
-                continue;
-            }
-
-            if (IsOperatorStart(current))
-            {
-                ReadOperator();
-                continue;
-            }
-
-            Advance();
+        if (_tokens.Count > 0 && _tokens[^1].Type is not (TokenType.NewLine or TokenType.Indent))
+            _tokens.Add(new Token(TokenType.NewLine, "\n"));
+        while (_indentation.Count > 1)
+        {
+            _indentation.Pop();
+            _tokens.Add(new Token(TokenType.Dedent, string.Empty));
         }
 
         return _tokens;
     }
 
-    private bool IsAtEnd() => _position >= _source.Length;
-
-    private char Peek() => IsAtEnd() ? '\0' : _source[_position];
-
-    private char PeekNext() => _position + 1 >= _source.Length ? '\0' : _source[_position + 1];
-
-    private char Advance() => IsAtEnd() ? '\0' : _source[_position++];
-
-    private void SkipWhitespace()
+    private static string RemoveComments(string source)
     {
-        while (!IsAtEnd())
+        var result = new StringBuilder(source.Length);
+        var inString = false;
+        var escaped = false;
+
+        for (var index = 0; index < source.Length; index++)
         {
-            var c = Peek();
-            if (c == ' ' || c == '\t' || c == '\n')
+            var current = source[index];
+            if (inString)
             {
-                Advance();
+                result.Append(current);
+                if (escaped)
+                    escaped = false;
+                else if (current == '\\')
+                    escaped = true;
+                else if (current == '"')
+                    inString = false;
                 continue;
             }
-            break;
-        }
-    }
 
-    private void SkipLineComment()
-    {
-        while (!IsAtEnd() && Peek() != '\n')
-        {
-            Advance();
-        }
-    }
-
-    private void SkipBlockComment()
-    {
-        Advance();
-        Advance();
-
-        while (!IsAtEnd())
-        {
-            if (Peek() == '*' && PeekNext() == '/')
+            if (current == '"')
             {
-                Advance();
-                Advance();
-                return;
+                inString = true;
+                result.Append(current);
+                continue;
             }
 
+            if (current == '#')
+            {
+                result.Append(' ');
+                while (index < source.Length && source[index] != '\n')
+                    index++;
+                if (index < source.Length)
+                    result.Append('\n');
+                continue;
+            }
+
+            if (current == '/' && index + 1 < source.Length && source[index + 1] == '*')
+            {
+                result.Append(' ');
+                index++;
+                var closed = false;
+                while (++index < source.Length)
+                {
+                    if (source[index] == '*' && index + 1 < source.Length && source[index + 1] == '/')
+                    {
+                        index++;
+                        closed = true;
+                        break;
+                    }
+                    if (source[index] == '\n')
+                        result.Append('\n');
+                }
+                if (!closed)
+                    throw new InvalidOperationException("Unterminated block comment. Expected '*/'.");
+                continue;
+            }
+
+            result.Append(current);
+        }
+
+        return result.ToString();
+    }
+
+    private bool AtLineStart()
+    {
+        if (_position == 0) return true;
+        return _source[_position - 1] == '\n';
+    }
+
+    private void ReadIndentation()
+    {
+        var indentation = 0;
+        while (!IsAtEnd() && (Peek() == ' ' || Peek() == '\t'))
+        {
+            indentation = Peek() == '\t' ? ((indentation / 4) + 1) * 4 : indentation + 1;
             Advance();
         }
 
-        throw new InvalidOperationException("Unterminated block comment. Expected '*/'.");
+        if (IsAtEnd() || Peek() == '\n')
+            return;
+
+        var currentIndentation = _indentation.Peek();
+        if (indentation > currentIndentation)
+        {
+            _indentation.Push(indentation);
+            _tokens.Add(new Token(TokenType.Indent, string.Empty));
+            return;
+        }
+
+        if (indentation == currentIndentation)
+            return;
+
+        while (_indentation.Count > 1 && indentation < _indentation.Peek())
+        {
+            _indentation.Pop();
+            _tokens.Add(new Token(TokenType.Dedent, string.Empty));
+        }
+
+        if (indentation != _indentation.Peek())
+            throw new InvalidOperationException("Inconsistent indentation. Align this line with an existing indentation level.");
     }
+
+    private void ReadToken()
+    {
+        var current = Peek();
+        if ((current == 'r' || current == 'R') && PeekNext() == '"')
+        {
+            ReadRawString();
+            return;
+        }
+        if (char.IsLetter(current))
+        {
+            ReadWord();
+            return;
+        }
+        if (char.IsDigit(current))
+        {
+            ReadNumber();
+            return;
+        }
+        if (current == '"')
+        {
+            ReadString();
+            return;
+        }
+        if (IsOperatorStart(current))
+        {
+            ReadOperator();
+            return;
+        }
+
+        Advance();
+    }
+
+    private bool IsAtEnd() => _position >= _source.Length;
+    private char Peek() => IsAtEnd() ? '\0' : _source[_position];
+    private char PeekNext() => _position + 1 >= _source.Length ? '\0' : _source[_position + 1];
+    private char Advance() => IsAtEnd() ? '\0' : _source[_position++];
 
     private void ReadWord()
     {
         var start = _position;
         while (char.IsLetterOrDigit(Peek()) || Peek() == '_')
-        {
             Advance();
-        }
 
         var value = _source[start.._position];
         var lower = value.ToLowerInvariant();
-
-        if (lower is "show" or "set" or "to" or "if" or "then" or "else" or "end" or "true" or "false" or "repeat" or "until" or "while" or "continue" or "stop" or "break" or "for" or "from" or "step" or "make" or "function" or "call" or "return" or "use" or "class")
-        {
+        if (lower is "show" or "set" or "to" or "if" or "then" or "else" or "end" or "true" or "false" or "repeat" or "until" or "while" or "continue" or "stop" or "break" or "for" or "from" or "in" or "step" or "make" or "function" or "call" or "return" or "use" or "class" or "and" or "or" or "not" or "try" or "catch" or "finally" or "as")
             _tokens.Add(new Token(TokenType.Keyword, lower));
-            return;
-        }
-
-        _tokens.Add(new Token(TokenType.Identifier, value));
+        else
+            _tokens.Add(new Token(TokenType.Identifier, value));
     }
 
     private void ReadNumber()
     {
         var start = _position;
-        while (char.IsDigit(Peek()))
-        {
-            Advance();
-        }
-
+        while (char.IsDigit(Peek())) Advance();
         if (Peek() == '.' && char.IsDigit(PeekNext()))
         {
             Advance();
-            while (char.IsDigit(Peek()))
-            {
-                Advance();
-            }
+            while (char.IsDigit(Peek())) Advance();
         }
-
-        var value = _source[start.._position];
-        _tokens.Add(new Token(TokenType.Number, value));
+        _tokens.Add(new Token(TokenType.Number, _source[start.._position]));
     }
 
-    private void ReadString()
-    {
-        Advance();
-        var builder = new StringBuilder();
-
-        while (!IsAtEnd() && Peek() != '"')
-        {
-            if (Peek() == '\\')
-            {
-                Advance();
-                var escape = Peek();
-                switch (escape)
-                {
-                    case 'n': builder.Append('\n'); break;
-                    case 't': builder.Append('\t'); break;
-                    case '"': builder.Append('"'); break;
-                    case '\\': builder.Append('\\'); break;
-                    default: builder.Append(escape); break;
-                }
-                Advance();
-                continue;
-            }
-
-            builder.Append(Advance());
-        }
-
-        if (Peek() == '"')
-        {
-            Advance();
-        }
-        else
-        {
-            throw new InvalidOperationException("Unterminated string. Expected '\"'.");
-        }
-
-        _tokens.Add(new Token(TokenType.String, builder.ToString(), isRaw: false));
-    }
+    private void ReadString() => ReadQuotedString(isRaw: false);
 
     private void ReadRawString()
     {
         Advance();
+        ReadQuotedString(isRaw: true);
+    }
+
+    private void ReadQuotedString(bool isRaw)
+    {
         Advance();
         var builder = new StringBuilder();
-
         while (!IsAtEnd() && Peek() != '"')
         {
+            if (!isRaw && Peek() == '\\')
+            {
+                Advance();
+                var escape = Peek();
+                builder.Append(escape switch
+                {
+                    'n' => '\n',
+                    't' => '\t',
+                    '"' => '"',
+                    '\\' => '\\',
+                    _ => escape
+                });
+                Advance();
+                continue;
+            }
+            if (Peek() == '\n')
+                throw new InvalidOperationException("Strings cannot span multiple lines.");
             builder.Append(Advance());
         }
 
-        if (Peek() == '"')
-        {
-            Advance();
-        }
-        else
-        {
-            throw new InvalidOperationException("Unterminated raw string. Expected '\"'.");
-        }
-
-        _tokens.Add(new Token(TokenType.String, builder.ToString(), isRaw: true));
+        if (Peek() != '"')
+            throw new InvalidOperationException("Unterminated string. Expected '\"'.");
+        Advance();
+        _tokens.Add(new Token(TokenType.String, builder.ToString(), isRaw));
     }
 
-    private bool IsOperatorStart(char c) => "+-*/=<>!(),.".IndexOf(c) >= 0;
+    private bool IsOperatorStart(char value) => "+-*/%^=<>!(),.:[]{}".IndexOf(value) >= 0;
 
     private void ReadOperator()
     {
         var current = Advance();
-        var next = Peek();
         var op = current.ToString();
-
-        if ((current == '=' || current == '!' || current == '<' || current == '>') && next == '=')
-        {
+        if ((current == '=' || current == '!' || current == '<' || current == '>') && Peek() == '=')
             op += Advance();
-        }
-
         _tokens.Add(new Token(TokenType.Operator, op));
     }
 }

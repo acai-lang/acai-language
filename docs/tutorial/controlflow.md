@@ -6,23 +6,21 @@ Acai supports readable conditional blocks and loops.
 
 ```acai
 set x to 5
-if x < 3 then
+if x < 3
     show "x is less than 3"
-else if x == 5 then
+else if x == 5
     show "x equals five"
 else
     show "x is something else"
-end
 ```
 
 ## `repeat` loops
 
 ```acai
 set count to 0
-repeat until count == 3 then
+repeat until count == 3
     set count = count + 1
     show "Loop {count}"
-end
 ```
 
 A repeat loop can use `repeat while` or `repeat until`.
@@ -30,17 +28,15 @@ A repeat loop can use `repeat while` or `repeat until`.
 ## `for` loops
 
 ```acai
-for i from 1 to 5 then
+for i from 1 to 5
     show "Number {i}"
-end
 ```
 
 Use `step` to change an increment:
 
 ```acai
-for i from 5 to 1 step -1 then
+for i from 5 to 1 step -1
     show i
-end
 ```
 
 Use `continue` or `stop` inside loops when needed.

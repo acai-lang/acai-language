@@ -9,6 +9,9 @@ public enum TokenType
     String,
     Number,
     Operator,
+    NewLine,
+    Indent,
+    Dedent,
     Unknown
 }
 

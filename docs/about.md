@@ -2,7 +2,7 @@
 
 Acai 1.0.0 is a friendly programming language designed for readable scripts and beginner-friendly syntax.
 
-- No braces or semicolons.
+- Indentation-based blocks, with no block braces or semicolons.
 - Human-readable statements such as `show`, `set`, `if`, `repeat`, and `make`.
 - Variables, functions, classes, imports, strings, interpolation, and input.
 - An interpreter for immediate execution.

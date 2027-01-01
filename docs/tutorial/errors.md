@@ -6,8 +6,8 @@ Acai reports lexer, parser, and runtime errors in the console.
 
 - A string or raw string missing its closing `"`.
 - A block comment missing `*/`.
-- Missing `then` after `if`, `repeat`, or `for`.
-- Missing `end` for a block.
+- Missing indentation after a block header.
+- Inconsistent indentation between nested blocks.
 - Using an undefined function or class.
 
 ## Check syntax
@@ -25,9 +25,8 @@ Use `show` to inspect values:
 ```acai
 set x to 1
 show x
-if x == 1 then
+if x == 1
     show "Yes"
-end
 ```
 
 ## Navigation

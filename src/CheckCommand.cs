@@ -32,22 +32,24 @@ public static class CheckCommand
                 var source = File.ReadAllText(file.FullName);
                 var tokens = new Lexer(source).Tokenize();
 
-                var depth = 0;
-                foreach (var token in tokens)
+                for (var index = 0; index < tokens.Count; index++)
                 {
+                    var token = tokens[index];
+                    if (token.Type == TokenType.Keyword && token.Value is "then" or "end")
+                        throw new InvalidOperationException("Blocks use indentation; remove 'then' and 'end' and indent the block body.");
+
                     if (token.Type == TokenType.Keyword &&
-                        token.Value is "if" or "repeat" or "for" or "make")
-                        depth++;
-                    else if (token.Type == TokenType.Keyword && token.Value == "end")
+                        token.Value is "if" or "repeat" or "for" or "make" or "else")
                     {
-                        if (depth == 0)
-                            throw new InvalidOperationException("Unexpected 'end' without a matching block.");
-                        depth--;
+                        var nextLine = index + 1;
+                        while (nextLine < tokens.Count && tokens[nextLine].Type != TokenType.NewLine)
+                            nextLine++;
+                        while (nextLine < tokens.Count && tokens[nextLine].Type == TokenType.NewLine)
+                            nextLine++;
+                        if (nextLine >= tokens.Count || tokens[nextLine].Type != TokenType.Indent)
+                            throw new InvalidOperationException($"Expected an indented body after '{token.Value}'.");
                     }
                 }
-
-                if (depth != 0)
-                    throw new InvalidOperationException($"{depth} control block(s) are missing a matching 'end'.");
 
                 Console.WriteLine($"🔍 [Acai Linter] Analyzing patterns in {file.Name}...");
                 Console.WriteLine("✨ Success: Syntax is valid.");

@@ -18,13 +18,16 @@ public class BreakException : Exception { }
 public sealed class UserFunction
 {
     public string Name { get; }
-    public List<string> Parameters { get; }
+    public List<FunctionParameter> Parameters { get; }
+    public string? ReturnType { get; }
     public List<Token> Body { get; }
-    public UserFunction(string name, IEnumerable<string> parameters, IEnumerable<Token> body)
+    public UserFunction(string name, IEnumerable<FunctionParameter> parameters, string? returnType, IEnumerable<Token> body)
     {
-        Name = name; Parameters = parameters.ToList(); Body = body.ToList();
+        Name = name; Parameters = parameters.ToList(); ReturnType = returnType; Body = body.ToList();
     }
 }
+
+public sealed record FunctionParameter(string Name, string? TypeName, List<Token>? DefaultTokens);
 
 public sealed class UserClass
 {
@@ -46,6 +49,7 @@ public class Parser
     private readonly Dictionary<string, object>? _outerVariables;
     internal readonly Dictionary<string, UserFunction> _functions;
     internal readonly Dictionary<string, UserClass> _classes;
+    private readonly Dictionary<string, string> _declaredTypes = new(StringComparer.OrdinalIgnoreCase);
     private readonly string? _basePath;
 
     public Parser(IReadOnlyList<Token> tokens, string? basePath = null)
@@ -65,7 +69,14 @@ public class Parser
 
     public void ParseAndExecute()
     {
-        while (!IsAtEnd()) ParseStatement();
+        while (!IsAtEnd())
+        {
+            if (Match(TokenType.NewLine))
+                continue;
+            if (Match(TokenType.Dedent))
+                throw new InvalidOperationException("Unexpected dedent without a matching indented block.");
+            ParseStatement();
+        }
     }
 
     private void ParseStatement()
@@ -76,6 +87,7 @@ public class Parser
         if (MatchKeyword("if")) { ParseIfStatement(); return; }
         if (MatchKeyword("repeat")) { ParseRepeatStatement(); return; }
         if (MatchKeyword("for")) { ParseForStatement(); return; }
+        if (MatchKeyword("try")) { ParseTryStatement(); return; }
         if (MatchKeyword("make")) { ParseMakeDefinition(); return; }
         if (MatchKeyword("call")) { EvaluateCallExpression(); return; }
         if (MatchKeyword("continue")) throw new ContinueException();
@@ -113,6 +125,19 @@ public class Parser
         var nameToken = Consume(TokenType.Identifier, "Expected variable name after 'set'.");
         var variableName = nameToken.Value;
 
+        if (MatchOperator("["))
+        {
+            var key = EvaluateExpression();
+            ConsumeOperator("]", "Expected ']' after collection index.");
+            if (!MatchKeyword("to") && !MatchOperator("="))
+                throw new InvalidOperationException("Expected 'to' or '=' after collection index.");
+            var assignedValue = EvaluateExpression();
+            if (!TryGetVariable(variableName, out var collection))
+                throw new InvalidOperationException($"Collection '{variableName}' is not defined.");
+            SetCollectionItem(collection, key, assignedValue);
+            return;
+        }
+
         // support property assignment: set self.name to value
         if (MatchOperator("."))
         {
@@ -130,7 +155,24 @@ public class Parser
             }
         }
 
-        if (MatchKeyword("to") || MatchOperator("=")) { var value = EvaluateExpression(); AssignVariable(variableName, value); return; }
+        string? declaredType = null;
+        if (MatchOperator(":"))
+            declaredType = Consume(TokenType.Identifier, "Expected type name after ':'.").Value;
+        if (MatchKeyword("to") || MatchOperator("="))
+        {
+            var value = EvaluateExpression();
+            if (declaredType is not null)
+            {
+                ValidateType(variableName, declaredType, value);
+                _declaredTypes[variableName] = declaredType;
+            }
+            else if (_declaredTypes.TryGetValue(variableName, out var existingType))
+            {
+                ValidateType(variableName, existingType, value);
+            }
+            AssignVariable(variableName, value);
+            return;
+        }
         throw new InvalidOperationException("Expected 'to' or '=' after variable name in assignment.");
     }
 
@@ -139,75 +181,15 @@ public class Parser
         var conditionStart = _position;
         _ = EvaluateExpression();
         var conditionTokens = _tokens.GetRange(conditionStart, _position - conditionStart);
-        ConsumeKeyword("then", "Expected 'then' after if condition.");
-
-        var trueBranch = new List<Token>();
+        var trueBranch = CollectIndentedBlockTokens();
         var falseBranch = new List<Token>();
-        var nestedBlockKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        if (MatchKeyword("else"))
         {
-            "if", "repeat", "for", "make"
-        };
-
-        var depth = 1;
-        while (!IsAtEnd())
-        {
-            if (CheckKeyword("else") && depth == 1)
-            {
-                Advance();
-
-                if (CheckKeyword("if"))
-                {
-                    while (!IsAtEnd())
-                        falseBranch.Add(Advance());
-                    depth = 0;
-                    break;
-                }
-
-                var falseDepth = 1;
-                while (!IsAtEnd())
-                {
-                    if (Check(TokenType.Keyword) && nestedBlockKeywords.Contains(CurrentToken().Value))
-                    {
-                        falseBranch.Add(Advance());
-                        falseDepth++;
-                        continue;
-                    }
-                    if (MatchKeyword("end"))
-                    {
-                        falseDepth--;
-                        if (falseDepth == 0) break;
-                        falseBranch.Add(PreviousToken());
-                        continue;
-                    }
-                    falseBranch.Add(Advance());
-                }
-
-                if (falseDepth != 0)
-                    throw new InvalidOperationException("Unterminated else block. Expected 'end'.");
-                depth = 0;
-                break;
-            }
-
-            if (Check(TokenType.Keyword) && nestedBlockKeywords.Contains(CurrentToken().Value))
-            {
-                trueBranch.Add(Advance());
-                depth++;
-                continue;
-            }
-
-            if (MatchKeyword("end"))
-            {
-                depth--;
-                if (depth == 0) break;
-                trueBranch.Add(PreviousToken());
-                continue;
-            }
-
-            trueBranch.Add(Advance());
+            if (MatchKeyword("if"))
+                falseBranch = CollectIfChainTokens();
+            else
+                falseBranch = CollectIndentedBlockTokens();
         }
-
-        if (depth != 0)
-            throw new InvalidOperationException("Unterminated if block. Expected 'end'.");
 
         var conditionValue = EvaluateExpressionFromTokens(conditionTokens);
         if (IsTrue(conditionValue))
@@ -234,8 +216,7 @@ public class Parser
         var conditionStart = _position;
         _ = EvaluateExpression();
         var conditionTokens = _tokens.GetRange(conditionStart, _position - conditionStart);
-        MatchKeyword("then");
-        var bodyTokens = CollectBlockTokens("repeat");
+        var foreachBodyTokens = CollectIndentedBlockTokens();
 
         while (true)
         {
@@ -243,7 +224,7 @@ public class Parser
             if (isWhile && !IsTrue(conditionValue)) break;
             if (isUntil && IsTrue(conditionValue)) break;
 
-            var bodyParser = CreateChildParser(bodyTokens);
+            var bodyParser = CreateChildParser(foreachBodyTokens);
             try { bodyParser.ParseAndExecute(); }
             catch (ContinueException) { CopyVariablesFromChild(bodyParser); continue; }
             catch (BreakException) { CopyVariablesFromChild(bodyParser); break; }
@@ -256,6 +237,22 @@ public class Parser
     {
         var nameToken = Consume(TokenType.Identifier, "Expected loop variable name after 'for'.");
         var variableName = nameToken.Value;
+        if (MatchKeyword("in"))
+        {
+            var collection = EvaluateExpression();
+            var bodyTokens = CollectIndentedBlockTokens();
+            foreach (var item in EnumerateCollection(collection))
+            {
+                AssignVariable(variableName, item);
+                var bodyParser = CreateChildParser(bodyTokens);
+                try { bodyParser.ParseAndExecute(); }
+                catch (ContinueException) { CopyVariablesFromChild(bodyParser); continue; }
+                catch (BreakException) { CopyVariablesFromChild(bodyParser); break; }
+                catch (ReturnException) { CopyVariablesFromChild(bodyParser); throw; }
+                CopyVariablesFromChild(bodyParser);
+            }
+            return;
+        }
         ConsumeKeyword("from", "Expected 'from' after loop variable.");
 
         var startStart = _position; _ = EvaluateExpression(); var startTokens = _tokens.GetRange(startStart, _position - startStart);
@@ -264,7 +261,7 @@ public class Parser
         List<Token>? stepTokens = null;
         if (MatchKeyword("step")) { var stepStart = _position; _ = EvaluateExpression(); stepTokens = _tokens.GetRange(stepStart, _position - stepStart); }
 
-        MatchKeyword("then"); var bodyTokens = CollectBlockTokens("for");
+        var bodyTokens = CollectIndentedBlockTokens();
 
         var startValue = ToNumber(EvaluateExpressionFromTokens(startTokens));
         var endValue = ToNumber(EvaluateExpressionFromTokens(endTokens));
@@ -286,6 +283,57 @@ public class Parser
         }
     }
 
+    private void ParseTryStatement()
+    {
+        var tryBody = CollectIndentedBlockTokens();
+        List<Token>? catchBody = null;
+        string? catchName = null;
+        List<Token>? finallyBody = null;
+
+        if (MatchKeyword("catch"))
+        {
+            if (Check(TokenType.Identifier))
+                catchName = Advance().Value;
+            catchBody = CollectIndentedBlockTokens();
+        }
+        if (MatchKeyword("finally"))
+            finallyBody = CollectIndentedBlockTokens();
+        if (catchBody is null && finallyBody is null)
+            throw new InvalidOperationException("'try' must be followed by 'catch' or 'finally'.");
+
+        Exception? pending = null;
+        try
+        {
+            var bodyParser = CreateChildParser(tryBody);
+            bodyParser.ParseAndExecute();
+            CopyVariablesFromChild(bodyParser);
+        }
+        catch (Exception ex) when (ex is not ReturnException and not BreakException and not ContinueException)
+        {
+            if (catchBody is null)
+                pending = ex;
+            else
+            {
+                var handler = CreateChildParser(catchBody);
+                if (catchName is not null)
+                    handler._variables[catchName] = ex.Message;
+                handler.ParseAndExecute();
+                CopyVariablesFromChild(handler);
+            }
+        }
+        finally
+        {
+            if (finallyBody is not null)
+            {
+                var finalizer = CreateChildParser(finallyBody);
+                finalizer.ParseAndExecute();
+                CopyVariablesFromChild(finalizer);
+            }
+        }
+        if (pending is not null)
+            throw pending;
+    }
+
     private void ParseMakeDefinition()
     {
         if (CheckKeyword("function")) { ConsumeKeyword("function", "Expected 'function' after 'make'."); ParseFunctionDefInner(); return; }
@@ -296,10 +344,37 @@ public class Parser
     private void ParseFunctionDefInner()
     {
         var nameToken = Consume(TokenType.Identifier, "Expected function name."); var functionName = nameToken.Value;
-        var parameters = new List<string>();
-        if (MatchOperator("(")) { while (!MatchOperator(")")) { if (MatchOperator(",")) continue; var parameterToken = Consume(TokenType.Identifier, "Expected parameter name inside '()'."); parameters.Add(parameterToken.Value); } }
-        else { while (!IsAtEnd() && !CheckKeyword("then") && !CheckKeyword("end")) { var parameterToken = Consume(TokenType.Identifier, "Expected parameter name."); parameters.Add(parameterToken.Value); } }
-        MatchKeyword("then"); var bodyTokens = CollectBlockTokens("make"); _functions[functionName] = new UserFunction(functionName, parameters, bodyTokens);
+        var parameters = new List<FunctionParameter>();
+        ConsumeOperator("(", "Expected '(' before function parameters.");
+        while (!MatchOperator(")"))
+        {
+            if (MatchOperator(",")) continue;
+            var parameterName = Consume(TokenType.Identifier, "Expected parameter name inside '()'.").Value;
+            string? parameterType = null;
+            if (MatchOperator(":"))
+                parameterType = Consume(TokenType.Identifier, "Expected parameter type after ':'.").Value;
+            List<Token>? defaultTokens = null;
+            if (MatchOperator("="))
+            {
+                var defaultStart = _position;
+                var nesting = 0;
+                while (!IsAtEnd())
+                {
+                    if (CheckOperator("(") || CheckOperator("[") || CheckOperator("{")) nesting++;
+                    else if (CheckOperator(")") && nesting == 0) break;
+                    else if (CheckOperator(")") || CheckOperator("]") || CheckOperator("}")) nesting--;
+                    if (nesting == 0 && CheckOperator(",")) break;
+                    Advance();
+                }
+                defaultTokens = _tokens.GetRange(defaultStart, _position - defaultStart);
+            }
+            parameters.Add(new FunctionParameter(parameterName, parameterType, defaultTokens));
+        }
+        string? returnType = null;
+        if (MatchOperator(":"))
+            returnType = Consume(TokenType.Identifier, "Expected return type after ':'.").Value;
+        var bodyTokens = CollectIndentedBlockTokens();
+        _functions[functionName] = new UserFunction(functionName, parameters, returnType, bodyTokens);
     }
 
     private void ParseClassDefInner()
@@ -322,7 +397,8 @@ public class Parser
                 parameters.Add((paramName, defaultTokens));
             }
         }
-        MatchKeyword("then"); var bodyTokens = CollectBlockTokens("make"); _classes[className] = new UserClass(className, parameters, bodyTokens);
+        var bodyTokens = CollectIndentedBlockTokens();
+        _classes[className] = new UserClass(className, parameters, bodyTokens);
     }
 
     private object? EvaluateCallExpression()
@@ -339,6 +415,25 @@ public class Parser
         }
 
         if (string.Equals(functionName, "input", StringComparison.OrdinalIgnoreCase)) { var prompt = args.Count > 0 ? args[0]?.ToString() ?? string.Empty : string.Empty; if (!string.IsNullOrEmpty(prompt)) Console.Write(prompt); var line = Console.ReadLine(); return line ?? string.Empty; }
+        if (string.Equals(functionName, "append", StringComparison.OrdinalIgnoreCase))
+        {
+            if (args.Count != 2 || args[0] is not List<object?> target)
+                throw new InvalidOperationException("append expects a list and a value.");
+            target.Add(args[1]);
+            return target;
+        }
+        if (string.Equals(functionName, "length", StringComparison.OrdinalIgnoreCase))
+        {
+            if (args.Count != 1)
+                throw new InvalidOperationException("length expects one list, dictionary, or string.");
+            return args[0] switch
+            {
+                List<object?> list => (double)list.Count,
+                Dictionary<string, object?> dictionary => (double)dictionary.Count,
+                string text => (double)text.Length,
+                _ => throw new InvalidOperationException("length expects a list, dictionary, or string.")
+            };
+        }
 
         if (_classes.TryGetValue(functionName, out var classDef))
         {
@@ -353,6 +448,8 @@ public class Parser
             var instance = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in values) instance[kvp.Key] = kvp.Value;
             var bodyParser = CreateChildParser(classDef.Body);
+            foreach (var kvp in values)
+                bodyParser._variables[kvp.Key] = kvp.Value!;
             bodyParser._variables["self"] = instance;
             try { bodyParser.ParseAndExecute(); }
             catch (ReturnException) { }
@@ -366,16 +463,42 @@ public class Parser
 
     private object? ExecuteFunction(UserFunction function, List<object?> arguments)
     {
-        if (arguments.Count != function.Parameters.Count) throw new InvalidOperationException($"Function '{function.Name}' expects {function.Parameters.Count} arguments.");
+        if (arguments.Count > function.Parameters.Count)
+            throw new InvalidOperationException($"Function '{function.Name}' accepts at most {function.Parameters.Count} arguments.");
         var localVars = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < function.Parameters.Count; i++) localVars[function.Parameters[i]] = arguments[i]!;
+        var localParser = new Parser(Array.Empty<Token>(), _basePath);
+        localParser._functions.Clear(); foreach (var kvp in _functions) localParser._functions[kvp.Key] = kvp.Value;
+        localParser._classes.Clear(); foreach (var kvp in _classes) localParser._classes[kvp.Key] = kvp.Value;
+        localParser._variables.Clear(); foreach (var kvp in _variables) localParser._variables[kvp.Key] = kvp.Value;
+        for (var i = 0; i < function.Parameters.Count; i++)
+        {
+            var parameter = function.Parameters[i];
+            object? value;
+            if (i < arguments.Count)
+                value = arguments[i];
+            else if (parameter.DefaultTokens is not null)
+                value = localParser.EvaluateExpressionFromTokens(parameter.DefaultTokens);
+            else
+                throw new InvalidOperationException($"Function '{function.Name}' is missing required parameter '{parameter.Name}'.");
+
+            if (parameter.TypeName is not null)
+                ValidateType(parameter.Name, parameter.TypeName, value);
+            localVars[parameter.Name] = value!;
+        }
         var childParser = new Parser(function.Body, _basePath);
         // share functions and classes
         childParser._functions.Clear(); foreach (var kvp in _functions) childParser._functions[kvp.Key] = kvp.Value;
         childParser._classes.Clear(); foreach (var kvp in _classes) childParser._classes[kvp.Key] = kvp.Value;
         childParser._variables.Clear(); foreach (var kvp in localVars) childParser._variables[kvp.Key] = kvp.Value;
         try { childParser.ParseAndExecute(); }
-        catch (ReturnException re) { return re.Value; }
+        catch (ReturnException re)
+        {
+            if (function.ReturnType is not null)
+                ValidateType($"return value of '{function.Name}'", function.ReturnType, re.Value);
+            return re.Value;
+        }
+        if (function.ReturnType is not null)
+            ValidateType($"return value of '{function.Name}'", function.ReturnType, null);
         CopyVariablesFromChild(childParser);
         return null;
     }
@@ -389,21 +512,92 @@ public class Parser
         return parser.EvaluateExpression();
     }
 
-    private List<Token> CollectBlockTokens(string blockKeyword)
+    private List<Token> CollectIndentedBlockTokens()
+    {
+        Consume(TokenType.NewLine, "Expected a newline before the indented block.");
+        return CollectIndentedBodyTokens();
+    }
+
+    private List<Token> CollectIndentedBodyTokens()
+    {
+        while (Match(TokenType.NewLine)) { }
+        Consume(TokenType.Indent, "Expected an indented block.");
+        return CollectIndentedTokensAfterIndent();
+    }
+
+    private List<Token> CollectIndentedTokensAfterIndent()
     {
         var tokens = new List<Token>();
         var depth = 1;
-        var nestedBlockKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "if", "repeat", "for", "make" };
         while (!IsAtEnd() && depth > 0)
         {
-            if (Check(TokenType.Keyword) && nestedBlockKeywords.Contains(CurrentToken().Value)) { tokens.Add(Advance()); depth++; continue; }
-            if (MatchKeyword("end")) { depth--; if (depth == 0) break; tokens.Add(PreviousToken()); continue; }
+            var token = Advance();
+            if (token.Type == TokenType.Indent)
+                depth++;
+            else if (token.Type == TokenType.Dedent)
+                depth--;
+
+            if (depth > 0)
+                tokens.Add(token);
+        }
+        if (depth != 0)
+            throw new InvalidOperationException("Unterminated indented block.");
+        return tokens;
+    }
+
+    private List<Token> CollectIfChainTokens()
+    {
+        var tokens = new List<Token> { PreviousToken() };
+        while (!IsAtEnd() && !Check(TokenType.NewLine))
             tokens.Add(Advance());
+        tokens.Add(Consume(TokenType.NewLine, "Expected a newline after the else-if condition."));
+        while (Check(TokenType.NewLine))
+            tokens.Add(Advance());
+        tokens.Add(Consume(TokenType.Indent, "Expected an indented else-if block."));
+        tokens.AddRange(CollectIndentedTokensAfterIndent());
+        tokens.Add(new Token(TokenType.Dedent, string.Empty));
+
+        if (MatchKeyword("else"))
+        {
+            tokens.Add(PreviousToken());
+            if (MatchKeyword("if"))
+                tokens.AddRange(CollectIfChainTokens());
+            else
+            {
+                tokens.Add(Consume(TokenType.NewLine, "Expected a newline after 'else'."));
+                while (Check(TokenType.NewLine))
+                    tokens.Add(Advance());
+                tokens.Add(Consume(TokenType.Indent, "Expected an indented else block."));
+                tokens.AddRange(CollectIndentedTokensAfterIndent());
+                tokens.Add(new Token(TokenType.Dedent, string.Empty));
+            }
         }
         return tokens;
     }
 
-    private object? EvaluateExpression() => ParseEquality();
+    private object? EvaluateExpression() => ParseOr();
+
+    private object? ParseOr()
+    {
+        var left = ParseAnd();
+        while (MatchKeyword("or"))
+        {
+            var right = ParseAnd();
+            left = IsTruthy(left) || IsTruthy(right);
+        }
+        return left;
+    }
+
+    private object? ParseAnd()
+    {
+        var left = ParseEquality();
+        while (MatchKeyword("and"))
+        {
+            var right = ParseEquality();
+            left = IsTruthy(left) && IsTruthy(right);
+        }
+        return left;
+    }
 
     private object? ParseEquality()
     {
@@ -429,13 +623,43 @@ public class Parser
     private object? ParseFactor()
     {
         var left = ParseUnary();
-        while (MatchOperator("*") || MatchOperator("/")) { var op = PreviousToken().Value; var right = ParseUnary(); left = EvaluateArithmetic(left, right, op); }
+        while (MatchOperator("*") || MatchOperator("/") || MatchOperator("%")) { var op = PreviousToken().Value; var right = ParseUnary(); left = EvaluateArithmetic(left, right, op); }
         return left;
     }
 
     private object? ParseUnary()
     {
         if (MatchOperator("-")) { var right = ParseUnary(); return NegateValue(right); }
+        if (MatchKeyword("not")) return !IsTruthy(ParseUnary());
+        return ParsePower();
+    }
+
+    private object? ParsePower()
+    {
+        var left = ParsePrimary();
+        if (MatchOperator("^"))
+            return EvaluateArithmetic(left, ParseUnary(), "^");
+        return left;
+    }
+
+    private object? ParsePostfix(object? value)
+    {
+        while (true)
+        {
+            if (MatchOperator("["))
+            {
+                var key = EvaluateExpression();
+                ConsumeOperator("]", "Expected ']' after collection index.");
+                value = GetCollectionItem(value, key);
+                continue;
+            }
+            break;
+        }
+        return value;
+    }
+
+    private object? ParseUnaryOld()
+    {
         return ParsePrimary();
     }
 
@@ -446,16 +670,46 @@ public class Parser
         if (MatchKeyword("true")) return true;
         if (MatchKeyword("false")) return false;
         if (MatchKeyword("call")) return EvaluateCallExpression();
+        if (MatchOperator("["))
+        {
+            var list = new List<object?>();
+            while (!MatchOperator("]"))
+            {
+                if (MatchOperator(",")) continue;
+                list.Add(EvaluateExpression());
+                if (CheckOperator(","))
+                    Advance();
+                else if (!CheckOperator("]"))
+                    throw new InvalidOperationException("Expected ',' or ']' after list item.");
+            }
+            return list;
+        }
+        if (MatchOperator("{"))
+        {
+            var dictionary = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            while (!MatchOperator("}"))
+            {
+                if (MatchOperator(",")) continue;
+                var key = ParsePrimary()?.ToString() ?? string.Empty;
+                ConsumeOperator(":", "Expected ':' after dictionary key.");
+                dictionary[key] = EvaluateExpression();
+                if (CheckOperator(","))
+                    Advance();
+                else if (!CheckOperator("}"))
+                    throw new InvalidOperationException("Expected ',' or '}' after dictionary entry.");
+            }
+            return dictionary;
+        }
         if (Match(TokenType.Identifier))
         {
             var name = PreviousToken().Value;
+            object? value = TryGetVariable(name, out var found) ? found : null;
             if (MatchOperator("."))
             {
                 var prop = Consume(TokenType.Identifier, "Expected property name after '.'.").Value;
-                if (TryGetVariable(name, out var container) && container is Dictionary<string, object?> dict && dict.TryGetValue(prop, out var valueVar)) return valueVar;
-                return null;
+                value = value is Dictionary<string, object?> dict && dict.TryGetValue(prop, out var valueVar) ? valueVar : null;
             }
-            return TryGetVariable(name, out var value) ? value : null;
+            return ParsePostfix(value);
         }
         if (MatchOperator("(")) { var expression = EvaluateExpression(); ConsumeOperator(")", "Expected ')' after expression."); return expression; }
         throw new InvalidOperationException($"Unable to parse expression at '{CurrentToken().Value}'.");
@@ -490,7 +744,15 @@ public class Parser
             return ToNumber(left) + ToNumber(right);
         }
         var leftNumber = ToNumber(left); var rightNumber = ToNumber(right);
-        return op switch { "-" => leftNumber - rightNumber, "*" => leftNumber * rightNumber, "/" => rightNumber == 0 ? 0 : leftNumber / rightNumber, _ => throw new InvalidOperationException($"Unsupported arithmetic operator '{op}'.") };
+        return op switch
+        {
+            "-" => leftNumber - rightNumber,
+            "*" => leftNumber * rightNumber,
+            "/" => rightNumber == 0 ? throw new DivideByZeroException("Division by zero.") : leftNumber / rightNumber,
+            "%" => rightNumber == 0 ? throw new DivideByZeroException("Modulo by zero.") : leftNumber % rightNumber,
+            "^" => Math.Pow(leftNumber, rightNumber),
+            _ => throw new InvalidOperationException($"Unsupported arithmetic operator '{op}'.")
+        };
     }
 
     private object EvaluateComparison(object? left, object? right, string op)
@@ -503,6 +765,88 @@ public class Parser
         var leftNumber = ToNumber(left); var rightNumber = ToNumber(right);
         return op switch { "==" => leftNumber == rightNumber, "!=" => leftNumber != rightNumber, "<" => leftNumber < rightNumber, "<=" => leftNumber <= rightNumber, ">" => leftNumber > rightNumber, ">=" => leftNumber >= rightNumber, _ => throw new InvalidOperationException($"Unsupported comparison operator '{op}'.") };
     }
+
+    private static bool IsTruthy(object? value) => IsTrue(value);
+
+    private static IEnumerable<object?> EnumerateCollection(object? value) => value switch
+    {
+        List<object?> list => list,
+        Dictionary<string, object?> dictionary => dictionary.Keys.Cast<object?>(),
+        string text => text.Select(character => (object?)character.ToString()),
+        _ => throw new InvalidOperationException("A for-each loop requires a list, dictionary, or string.")
+    };
+
+    private static object? GetCollectionItem(object? collection, object? key)
+    {
+        if (collection is List<object?> list)
+        {
+            var index = checked((int)ToNumber(key));
+            if (index < 0 || index >= list.Count)
+                throw new IndexOutOfRangeException($"List index {index} is outside the list.");
+            return list[index];
+        }
+        if (collection is Dictionary<string, object?> dictionary)
+        {
+            var name = key?.ToString() ?? string.Empty;
+            if (!dictionary.TryGetValue(name, out var value))
+                throw new KeyNotFoundException($"Dictionary key '{name}' was not found.");
+            return value;
+        }
+        if (collection is string text)
+        {
+            var index = checked((int)ToNumber(key));
+            if (index < 0 || index >= text.Length)
+                throw new IndexOutOfRangeException($"String index {index} is outside the string.");
+            return text[index].ToString();
+        }
+        throw new InvalidOperationException("Only lists, dictionaries, and strings can be indexed.");
+    }
+
+    private static void SetCollectionItem(object? collection, object? key, object? value)
+    {
+        if (collection is List<object?> list)
+        {
+            var index = checked((int)ToNumber(key));
+            if (index < 0 || index >= list.Count)
+                throw new IndexOutOfRangeException($"List index {index} is outside the list.");
+            list[index] = value;
+            return;
+        }
+        if (collection is Dictionary<string, object?> dictionary)
+        {
+            dictionary[key?.ToString() ?? string.Empty] = value;
+            return;
+        }
+        throw new InvalidOperationException("Only lists and dictionaries can be updated by index.");
+    }
+
+    private static void ValidateType(string name, string typeName, object? value)
+    {
+        var matches = typeName.ToLowerInvariant() switch
+        {
+            "any" => true,
+            "number" or "numeric" => value is double or int or long or float or decimal,
+            "string" or "text" => value is string,
+            "boolean" or "bool" => value is bool,
+            "list" or "array" => value is List<object?>,
+            "dictionary" or "dict" => value is Dictionary<string, object?>,
+            "nothing" or "null" => value is null,
+            _ => throw new InvalidOperationException($"Unknown type '{typeName}' in declaration for '{name}'.")
+        };
+        if (!matches)
+            throw new InvalidOperationException($"Type error: '{name}' requires {typeName}, but received {GetTypeName(value)}.");
+    }
+
+    private static string GetTypeName(object? value) => value switch
+    {
+        null => "nothing",
+        bool => "boolean",
+        string => "string",
+        List<object?> => "list",
+        Dictionary<string, object?> => "dictionary",
+        double or int or long or float or decimal => "number",
+        _ => value.GetType().Name
+    };
 
     private static double ToNumber(object? value) => value switch { double d => d, int i => i, long l => l, float f => f, decimal m => (double)m, string s when double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) => parsed, _ => 0 };
     private static object? NegateValue(object? value) => value switch { double d => -d, int i => -i, float f => -f, decimal m => -m, string s => s.StartsWith("-") ? s[1..] : $"-{s}", _ => 0 };

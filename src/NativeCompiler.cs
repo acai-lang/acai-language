@@ -184,7 +184,12 @@ public sealed class NativeCompiler
     {
         while (!AtEnd())
         {
-            if (stopAtElseOrEnd && (CheckKeyword("else") || CheckKeyword("end"))) return;
+            if (Match(TokenType.NewLine)) continue;
+            if (Match(TokenType.Dedent))
+            {
+                if (stopAtElseOrEnd) return;
+                throw Error("Unexpected dedent without a matching indented block.");
+            }
 
             if (MatchKeyword("show"))
             {
@@ -217,13 +222,15 @@ public sealed class NativeCompiler
         }
 
         if (stopAtElseOrEnd)
-            throw Error("Unterminated block; expected 'end'.");
+            throw Error("Unterminated indented block.");
     }
 
     private void ParseIf()
     {
         var condition = ParseExpression();
-        ConsumeKeyword("then", "Expected 'then' after if condition.");
+        Consume(TokenType.NewLine, "Expected a newline after if condition.");
+        while (Match(TokenType.NewLine)) { }
+        Consume(TokenType.Indent, "Expected an indented if block.");
         Emit($"if (acai_truth({condition})) {{");
         _indent++;
         ParseBlock(stopAtElseOrEnd: true);
@@ -243,11 +250,15 @@ public sealed class NativeCompiler
 
             Emit("} else {");
             _indent++;
+            Consume(TokenType.NewLine, "Expected a newline after 'else'.");
+            while (Match(TokenType.NewLine)) { }
+            Consume(TokenType.Indent, "Expected an indented else block.");
             ParseBlock(stopAtElseOrEnd: true);
             _indent--;
+            Emit("}");
+            return;
         }
 
-        ConsumeKeyword("end", "Expected 'end' after if block.");
         Emit("}");
     }
 
@@ -259,12 +270,13 @@ public sealed class NativeCompiler
             throw Error("Expected 'while' or 'until' after 'repeat'.");
 
         var condition = ParseExpression();
-        MatchKeyword("then");
+        Consume(TokenType.NewLine, "Expected a newline after repeat condition.");
+        while (Match(TokenType.NewLine)) { }
+        Consume(TokenType.Indent, "Expected an indented repeat block.");
         Emit(isWhile ? $"while (acai_truth({condition})) {{" : $"while (!acai_truth({condition})) {{");
         _indent++;
         ParseBlock(stopAtElseOrEnd: true);
         _indent--;
-        ConsumeKeyword("end", "Expected 'end' after repeat block.");
         Emit("}");
     }
 
@@ -276,7 +288,9 @@ public sealed class NativeCompiler
         ConsumeKeyword("to", "Expected 'to' after loop start value.");
         var finish = ParseExpression();
         var step = MatchKeyword("step") ? ParseExpression() : "acai_num(1)";
-        MatchKeyword("then");
+        Consume(TokenType.NewLine, "Expected a newline after for range.");
+        while (Match(TokenType.NewLine)) { }
+        Consume(TokenType.Indent, "Expected an indented for block.");
 
         var cVariable = $"v_{Mangle(variable)}";
         var loopId = _position;
@@ -289,7 +303,6 @@ public sealed class NativeCompiler
         _indent++;
         ParseBlock(stopAtElseOrEnd: true);
         _indent--;
-        ConsumeKeyword("end", "Expected 'end' after for block.");
         Emit("}");
         _indent--;
         Emit("}");

@@ -10,12 +10,13 @@ Acai accepts conversational assignment and familiar operators:
 set name to "Acai"
 set count = 3
 show "Hello {name}!"
-if count >= 3 then
+if count >= 3
  show "Ready"
 else
  show "Not ready"
-end
 ```
+
+Blocks begin on the next line and are delimited by indentation. Use tabs or spaces consistently; Acai treats a tab as four spaces. No `then`, `end`, or curly braces are needed for blocks. Parentheses remain available for function arguments and math grouping.
 
 Use `#` for a comment through the end of a line, or `/* ... */` for a comment spanning lines:
 

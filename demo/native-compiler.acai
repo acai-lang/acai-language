@@ -6,11 +6,11 @@ set count to 3 # Inline comments work after statements.
 show "Hello {name}!"
 show "Comment markers in strings stay literal: # /* text */"
 show count + 2
-if count >= 3 then
+if count >= 3
     show "Count is at least three"
+else if count == 2
+    show "Count is exactly two"
 else
     show "Count is below three"
-end
-for index from 1 to 3 then
+for index from 1 to 3
     show index
-end

@@ -39,6 +39,39 @@ public sealed class UserClass
 
 public class Parser
 {
+    private sealed class ExecutionBudget
+    {
+        private readonly int _maxSteps;
+        private readonly int _maxParserDepth;
+        private int _steps;
+        private int _parserDepth;
+
+        public ExecutionBudget(int maxSteps, int maxParserDepth)
+        {
+            if (maxSteps <= 0) throw new ArgumentOutOfRangeException(nameof(maxSteps));
+            if (maxParserDepth <= 0) throw new ArgumentOutOfRangeException(nameof(maxParserDepth));
+            _maxSteps = maxSteps;
+            _maxParserDepth = maxParserDepth;
+        }
+
+        public void Step()
+        {
+            if (++_steps > _maxSteps)
+                throw new InvalidOperationException($"Execution stopped after reaching the { _maxSteps } statement limit.");
+        }
+
+        public void EnterParser()
+        {
+            if (++_parserDepth > _maxParserDepth)
+            {
+                _parserDepth--;
+                throw new InvalidOperationException($"Execution stopped after reaching the {_maxParserDepth} call-depth limit.");
+            }
+        }
+
+        public void ExitParser() => _parserDepth--;
+    }
+
     private readonly List<Token> _tokens;
     private int _position;
 
@@ -47,12 +80,19 @@ public class Parser
     internal readonly Dictionary<string, UserFunction> _functions;
     internal readonly Dictionary<string, UserClass> _classes;
     private readonly string? _basePath;
+    private readonly ExecutionBudget _executionBudget;
+    private readonly TextWriter _output;
+    private readonly TextReader _input;
 
-    public Parser(IReadOnlyList<Token> tokens, string? basePath = null)
-        : this(tokens, new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserFunction>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserClass>(StringComparer.OrdinalIgnoreCase), null, basePath)
+    public Parser(IReadOnlyList<Token> tokens, string? basePath = null, int maxExecutionSteps = int.MaxValue, int maxParserDepth = int.MaxValue, TextWriter? output = null, TextReader? input = null)
+        : this(tokens, new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserFunction>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserClass>(StringComparer.OrdinalIgnoreCase), null, basePath, new ExecutionBudget(maxExecutionSteps, maxParserDepth), output ?? Console.Out, input ?? Console.In)
     { }
 
-    private Parser(IReadOnlyList<Token> tokens, Dictionary<string, object> variables, Dictionary<string, UserFunction> functions, Dictionary<string, UserClass> classes, Dictionary<string, object>? outerVariables, string? basePath)
+    private Parser(IReadOnlyList<Token> tokens, string? basePath, ExecutionBudget executionBudget, TextWriter output, TextReader input)
+        : this(tokens, new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserFunction>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, UserClass>(StringComparer.OrdinalIgnoreCase), null, basePath, executionBudget, output, input)
+    { }
+
+    private Parser(IReadOnlyList<Token> tokens, Dictionary<string, object> variables, Dictionary<string, UserFunction> functions, Dictionary<string, UserClass> classes, Dictionary<string, object>? outerVariables, string? basePath, ExecutionBudget executionBudget, TextWriter output, TextReader input)
     {
         _tokens = tokens.Where(t => t.Type != TokenType.Unknown).ToList();
         _position = 0;
@@ -61,17 +101,29 @@ public class Parser
         _functions = functions;
         _classes = classes;
         _basePath = basePath;
+        _executionBudget = executionBudget;
+        _output = output;
+        _input = input;
     }
 
     public void ParseAndExecute()
     {
-        while (!IsAtEnd()) ParseStatement();
+        _executionBudget.EnterParser();
+        try
+        {
+            while (!IsAtEnd()) ParseStatement();
+        }
+        finally
+        {
+            _executionBudget.ExitParser();
+        }
     }
 
     private void ParseStatement()
     {
+        _executionBudget.Step();
         if (MatchKeyword("use")) { ParseUseStatement(); return; }
-        if (MatchKeyword("show")) { var value = EvaluateExpression(); Console.WriteLine(value?.ToString() ?? string.Empty); return; }
+        if (MatchKeyword("show")) { var value = EvaluateExpression(); _output.WriteLine(value?.ToString() ?? string.Empty); return; }
         if (MatchKeyword("set")) { ParseAssignment(); return; }
         if (MatchKeyword("if")) { ParseIfStatement(); return; }
         if (MatchKeyword("repeat")) { ParseRepeatStatement(); return; }
@@ -93,11 +145,11 @@ public class Parser
         if (!path.EndsWith(".acai", StringComparison.OrdinalIgnoreCase)) path += ".acai";
         var baseDir = _basePath ?? Directory.GetCurrentDirectory();
         var full = Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path);
-        if (!File.Exists(full)) { Console.ForegroundColor = ConsoleColor.Red; Console.WriteLine($"Error: Imported file '{full}' not found."); Console.ResetColor(); return; }
+        if (!File.Exists(full)) { _output.WriteLine($"Error: Imported file '{full}' not found."); return; }
         var source = File.ReadAllText(full);
         var lexer = new Lexer(source);
         var tokens = lexer.Tokenize();
-        var imported = new Parser(tokens, Path.GetDirectoryName(full));
+        var imported = new Parser(tokens, Path.GetDirectoryName(full), _executionBudget, _output, _input);
         // share same dictionaries so definitions persist
         imported._functions.Clear(); foreach (var kvp in _functions) imported._functions[kvp.Key] = kvp.Value;
         imported._classes.Clear(); foreach (var kvp in _classes) imported._classes[kvp.Key] = kvp.Value;
@@ -239,6 +291,7 @@ public class Parser
 
         while (true)
         {
+            _executionBudget.Step();
             object? conditionValue = EvaluateExpressionFromTokens(conditionTokens);
             if (isWhile && !IsTrue(conditionValue)) break;
             if (isUntil && IsTrue(conditionValue)) break;
@@ -275,6 +328,7 @@ public class Parser
         {
             if (stepValue > 0 && current > endValue) break;
             if (stepValue < 0 && current < endValue) break;
+            _executionBudget.Step();
             AssignVariable(variableName, current);
             var bodyParser = CreateChildParser(bodyTokens);
             try { bodyParser.ParseAndExecute(); }
@@ -338,7 +392,7 @@ public class Parser
             else { if (!IsAtEnd() && (Check(TokenType.String) || Check(TokenType.Number) || Check(TokenType.Identifier) || CheckOperator("("))) { args.Add(EvaluateExpression()); } }
         }
 
-        if (string.Equals(functionName, "input", StringComparison.OrdinalIgnoreCase)) { var prompt = args.Count > 0 ? args[0]?.ToString() ?? string.Empty : string.Empty; if (!string.IsNullOrEmpty(prompt)) Console.Write(prompt); var line = Console.ReadLine(); return line ?? string.Empty; }
+        if (string.Equals(functionName, "input", StringComparison.OrdinalIgnoreCase)) { var prompt = args.Count > 0 ? args[0]?.ToString() ?? string.Empty : string.Empty; if (!string.IsNullOrEmpty(prompt)) _output.Write(prompt); var line = _input.ReadLine(); return line ?? string.Empty; }
 
         if (_classes.TryGetValue(functionName, out var classDef))
         {
@@ -369,7 +423,7 @@ public class Parser
         if (arguments.Count != function.Parameters.Count) throw new InvalidOperationException($"Function '{function.Name}' expects {function.Parameters.Count} arguments.");
         var localVars = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < function.Parameters.Count; i++) localVars[function.Parameters[i]] = arguments[i]!;
-        var childParser = new Parser(function.Body, _basePath);
+        var childParser = new Parser(function.Body, _basePath, _executionBudget, _output, _input);
         // share functions and classes
         childParser._functions.Clear(); foreach (var kvp in _functions) childParser._functions[kvp.Key] = kvp.Value;
         childParser._classes.Clear(); foreach (var kvp in _classes) childParser._classes[kvp.Key] = kvp.Value;
@@ -382,7 +436,7 @@ public class Parser
 
     private object? EvaluateExpressionFromTokens(IReadOnlyList<Token> tokens)
     {
-        var parser = new Parser(tokens, _basePath);
+        var parser = new Parser(tokens, _basePath, _executionBudget, _output, _input);
         parser._functions.Clear(); foreach (var kvp in _functions) parser._functions[kvp.Key] = kvp.Value;
         parser._classes.Clear(); foreach (var kvp in _classes) parser._classes[kvp.Key] = kvp.Value;
         parser._variables.Clear(); foreach (var kvp in _variables) parser._variables[kvp.Key] = kvp.Value;
@@ -539,7 +593,7 @@ public class Parser
         var childVariables = new Dictionary<string, object>(_variables, StringComparer.OrdinalIgnoreCase);
         var childFunctions = _functions;
         var childClasses = _classes;
-        return new Parser(tokens, childVariables, childFunctions, childClasses, _outerVariables ?? _variables, _basePath);
+        return new Parser(tokens, childVariables, childFunctions, childClasses, _outerVariables ?? _variables, _basePath, _executionBudget, _output, _input);
     }
 
     private void CopyVariablesFromChild(Parser child) { foreach (var kvp in child._variables) _variables[kvp.Key] = kvp.Value; }

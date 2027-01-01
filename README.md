@@ -36,6 +36,8 @@ Run a source file with the Acai runtime:
 dotnet run -- demo/example.acai
 ```
 
+The [Acai playground](https://acai-lang.github.io/playground/) runs `.acai` programs in a browser sandbox. Published releases include an `Acai.Playground.Runtime.dll` asset; the browser build uses the release-tagged lexer and token definitions.
+
 ## Compile a native executable
 
 The `compile` command translates supported Acai source to C, compiles that C to an object file, then links a platform-native executable. The output format is provided by the selected native toolchain (PE on Windows, Mach-O on macOS, ELF on Linux).

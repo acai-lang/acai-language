@@ -42,6 +42,15 @@ jobs:
                   test -x tools/toolchains/tcc/linux/tcc
                   test -d tools/toolchains/tcc/linux/include
                   test -d tools/toolchains/tcc/linux/lib/tcc
+                  test -n "$(find examples -maxdepth 1 -type f -name '*.acai' -print -quit)"
+
+            - name: Check packaged examples
+              run: |
+                  set -euo pipefail
+                  while IFS= read -r -d '' example; do
+                    bin/Release/net10.0/linux-x64/publish/acai check "$example"
+                    bin/Release/net10.0/linux-x64/publish/acai "$example"
+                  done < <(find examples -maxdepth 1 -type f -name '*.acai' -print0)
 
             - name: Package Linux installation layout
               run: |
@@ -56,7 +65,7 @@ jobs:
 
                   cp -a bin/Release/net10.0/linux-x64/publish/. staging/bin/
                   cp -a docs/. staging/docs/
-                  cp -a demo/*.acai staging/examples/
+                  cp -a examples/*.acai staging/examples/
                   cp -a metadata/. staging/metadata/
                   cp -a tools/toolchains/tcc/linux/. staging/tools/tcc/linux/
                   cp README.md LICENSE staging/

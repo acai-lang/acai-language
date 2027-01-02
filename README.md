@@ -34,7 +34,7 @@ show "Comment markers inside strings, like # and /* */, are text."
 Run a source file with the Acai runtime:
 
 ```powershell
-dotnet run -- demo/example.acai
+dotnet run -- examples/hello.acai
 ```
 
 ## Compile a native executable
@@ -42,14 +42,14 @@ dotnet run -- demo/example.acai
 The `compile` command translates supported Acai source to C, compiles that C to an object file, then links a platform-native executable (PE on Windows, ELF on Linux).
 
 ```powershell
-dotnet run -- compile demo/native-compiler.acai
+dotnet run -- compile examples/hello.acai
 ```
 
 Choose an output path, or generate C without compiling:
 
 ```powershell
-dotnet run -- compile demo/native-compiler.acai --output build/native-demo.exe
-dotnet run -- compile demo/native-compiler.acai --emit-c --output build/native-demo
+dotnet run -- compile examples/hello.acai --output build/native-hello.exe
+dotnet run -- compile examples/hello.acai --emit-c --output build/native-hello
 ```
 
 The Windows and Linux release packages include the matching Tiny C Compiler (TCC), so native compilation does not require users to install a separate C toolchain. Acai searches for bundled TCC by default. Set `CC` or pass `--cc` to use another compiler. Extra linker arguments can be passed with `--link-args`.
@@ -61,10 +61,10 @@ The native compiler currently supports `show`, `set`, numbers, strings, simple v
 ## Check a program
 
 ```powershell
-dotnet run -- check demo/native-compiler.acai
+dotnet run -- check examples/hello.acai
 ```
 
-The checker performs static checks for inferred variable types and explicit type annotations. The interpreter additionally supports logical operators, lists and dictionaries, modulo and exponentiation, for-each loops, typed functions with default parameters, and `try/catch/finally`. These newer constructs are interpreted but are not supported by the native compiler yet. See the [language tutorials](docs/contents.md) and run `demo/features.acai` for an example.
+The checker performs static checks for inferred variable types and explicit type annotations. The interpreter additionally supports logical operators, lists and dictionaries, modulo and exponentiation, for-each loops, typed functions with default parameters, and `try/catch/finally`. These newer constructs are interpreted but are not supported by the native compiler yet. See the [language tutorials](docs/contents.md), run `examples/hello.acai` to get started, or try the complete [language-features example](examples/language-features.acai).
 
 ## Update Acai
 

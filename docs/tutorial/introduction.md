@@ -35,6 +35,7 @@ set count to 3 /* inline block comment */
 - [Variables and Data](datastructure.md)
 - [Functions](functions.md)
 - [Classes](classes.md)
+- [Examples](../../examples/)
 
 ## Navigation
 

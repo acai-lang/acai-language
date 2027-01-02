@@ -50,6 +50,18 @@ jobs:
                   foreach ($file in $required) {
                     if (-not (Test-Path $file)) { throw "Missing publish output: $file" }
                   }
+                  $examples = @(Get-ChildItem "examples" -Filter "*.acai" -File)
+                  if ($examples.Count -eq 0) { throw "No .acai examples found in examples/." }
+
+            - name: Check packaged examples
+              shell: pwsh
+              run: |
+                  Get-ChildItem "examples" -Filter "*.acai" -File | ForEach-Object {
+                    & "bin/Release/net10.0/win-x64/publish/acai.exe" check $_.FullName
+                    if ($LASTEXITCODE -ne 0) { throw "Example check failed: $($_.Name)" }
+                    & "bin/Release/net10.0/win-x64/publish/acai.exe" $_.FullName
+                    if ($LASTEXITCODE -ne 0) { throw "Example execution failed: $($_.Name)" }
+                  }
 
             - name: Install Inno Setup
               shell: pwsh

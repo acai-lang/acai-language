@@ -27,7 +27,7 @@ set active: boolean to true
 set age to 33
 ```
 
-Supported annotation names are `number`, `string`, `boolean`, `list`, `dictionary`, `nothing`, and `any`. The interpreter enforces declared variable types at runtime too.
+Supported annotation names are `number`, `string`, `boolean`, `list`, `dictionary`, `nothing`, and `any`. Use the `null` literal for a `nothing` value. The interpreter enforces declared variable types at runtime too.
 
 ## Lists and dictionaries
 

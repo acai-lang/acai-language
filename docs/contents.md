@@ -18,6 +18,7 @@ Use this page as a quick directory of the Acai documentation.
 - [Functions](tutorial/functions.md)
 - [Classes](tutorial/classes.md)
 - [Errors and Debugging](tutorial/errors.md)
+- [Examples](../examples/)
 
 ## Release information
 

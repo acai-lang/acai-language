@@ -19,6 +19,7 @@ public static class StaticTypeChecker
             {
                 CheckLine(line, lineNumber, knownTypes, functions, errors);
                 CheckCalls(line, lineNumber, knownTypes, functions, errors);
+                CheckFunctionSignature(line, lineNumber, errors);
                 line.Clear();
                 lineNumber++;
             }
@@ -29,7 +30,42 @@ public static class StaticTypeChecker
         }
         CheckLine(line, lineNumber, knownTypes, functions, errors);
         CheckCalls(line, lineNumber, knownTypes, functions, errors);
+        CheckFunctionSignature(line, lineNumber, errors);
         return errors;
+    }
+
+    private static void CheckFunctionSignature(IReadOnlyList<Token> line, int lineNumber, ICollection<string> errors)
+    {
+        if (line.Count < 4 ||
+            line[0].Type != TokenType.Keyword || line[0].Value != "make" ||
+            line[1].Type != TokenType.Keyword || line[1].Value != "function")
+            return;
+
+        var open = -1;
+        for (var index = 3; index < line.Count; index++)
+        {
+            if (line[index].Type == TokenType.Operator && line[index].Value == "(")
+            {
+                open = index;
+                break;
+            }
+        }
+        var close = open < 0 ? -1 : FindMatchingDelimiter(line, open, "(", ")");
+        if (close < 0)
+            return;
+
+        foreach (var parameter in SplitArguments(line, open + 1, close))
+        {
+            var colon = parameter.FindIndex(token => token.Type == TokenType.Operator && token.Value == ":");
+            if (colon >= 0 && colon + 1 < parameter.Count &&
+                !IsKnownType(parameter[colon + 1].Value.ToLowerInvariant()))
+                errors.Add($"Line {lineNumber}: Unknown parameter type '{parameter[colon + 1].Value}'.");
+        }
+
+        if (close + 2 < line.Count &&
+            line[close + 1].Type == TokenType.Operator && line[close + 1].Value == ":" &&
+            !IsKnownType(line[close + 2].Value.ToLowerInvariant()))
+            errors.Add($"Line {lineNumber}: Unknown return type '{line[close + 2].Value}'.");
     }
 
     private static Dictionary<string, FunctionType> CollectFunctionTypes(IReadOnlyList<Token> tokens)
@@ -61,7 +97,7 @@ public static class StaticTypeChecker
                             .ToArray();
                         string? returnType = close + 2 < line.Count &&
                             line[close + 1].Type == TokenType.Operator && line[close + 1].Value == ":" &&
-                            line[close + 2].Type == TokenType.Identifier
+                            IsTypeNameToken(line[close + 2])
                                 ? line[close + 2].Value.ToLowerInvariant()
                                 : null;
                         functions[line[2].Value] = new FunctionType(parameters, returnType);
@@ -92,7 +128,7 @@ public static class StaticTypeChecker
         string? declaredType = null;
         if (tokens[index].Type == TokenType.Operator && tokens[index].Value == ":")
         {
-            if (++index >= tokens.Count || tokens[index].Type != TokenType.Identifier)
+            if (++index >= tokens.Count || !IsTypeNameToken(tokens[index]))
                 return;
             declaredType = tokens[index++].Value.ToLowerInvariant();
         }
@@ -184,6 +220,8 @@ public static class StaticTypeChecker
             return "number";
         if (first.Type == TokenType.Keyword && first.Value is "true" or "false")
             return "boolean";
+        if (first.Type == TokenType.Keyword && first.Value == "null")
+            return "nothing";
         if (first.Type == TokenType.Operator && first.Value == "[")
             return "list";
         if (first.Type == TokenType.Operator && first.Value == "{")
@@ -206,6 +244,9 @@ public static class StaticTypeChecker
     private static bool IsKnownType(string typeName) =>
         typeName is "any" or "number" or "numeric" or "string" or "text" or "boolean" or "bool" or
             "list" or "array" or "dictionary" or "dict" or "nothing" or "null";
+
+    private static bool IsTypeNameToken(Token token) =>
+        token.Type == TokenType.Identifier || token.Type == TokenType.Keyword && token.Value == "null";
 
     private static int FindMatchingDelimiter(IReadOnlyList<Token> tokens, int start, string open, string close)
     {

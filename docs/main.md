@@ -22,7 +22,7 @@ show "Hello {name}!"
 Run a script:
 
 ```powershell
-acai demo/example.acai
+acai examples/hello.acai
 ```
 
 Compile a native executable:
@@ -48,5 +48,6 @@ Use the [contents page](contents.md) to find a topic, or open a chapter directly
 - [Functions](tutorial/functions.md)
 - [Classes](tutorial/classes.md)
 - [Errors and Debugging](tutorial/errors.md)
+- [Examples](../examples/)
 - [Updating Acai](installing/updating.md)
 - [Bug Reporting](bugs.md)

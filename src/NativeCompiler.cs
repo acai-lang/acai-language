@@ -39,7 +39,7 @@ public sealed class NativeCompiler
         foreach (var token in tokens)
         {
             var unsupported = token.Type == TokenType.Keyword &&
-                token.Value is "and" or "or" or "not" or "try" or "catch" or "finally";
+                token.Value is "and" or "or" or "not" or "null" or "try" or "catch" or "finally";
             unsupported |= token.Type == TokenType.Operator && token.Value is "%" or "^" or "**" or "[" or "]";
             unsupported |= token.Type == TokenType.Operator && token.Value is "{" or "}";
             if (unsupported)

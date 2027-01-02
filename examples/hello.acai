@@ -1,0 +1,8 @@
+set name to "Acai"
+show "Hello {name}!"
+
+set number to 5
+if number >= 5
+    show "The number is at least five."
+else
+    show "The number is below five."

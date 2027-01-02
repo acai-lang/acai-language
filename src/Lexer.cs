@@ -206,7 +206,7 @@ public class Lexer
 
         var value = _source[start.._position];
         var lower = value.ToLowerInvariant();
-        if (lower is "show" or "set" or "to" or "if" or "then" or "else" or "end" or "true" or "false" or "repeat" or "until" or "while" or "continue" or "stop" or "break" or "for" or "from" or "in" or "step" or "make" or "function" or "call" or "return" or "use" or "class" or "and" or "or" or "not" or "try" or "catch" or "finally" or "as")
+        if (lower is "show" or "set" or "to" or "if" or "then" or "else" or "end" or "true" or "false" or "null" or "repeat" or "until" or "while" or "continue" or "stop" or "break" or "for" or "from" or "in" or "step" or "make" or "function" or "call" or "return" or "use" or "class" or "and" or "or" or "not" or "try" or "catch" or "finally" or "as")
             _tokens.Add(new Token(TokenType.Keyword, lower));
         else
             _tokens.Add(new Token(TokenType.Identifier, value));

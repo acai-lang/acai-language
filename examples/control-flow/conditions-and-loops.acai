@@ -1,0 +1,16 @@
+set temperature to 18
+
+if temperature >= 25
+    show "It is warm."
+else if temperature >= 15
+    show "The weather is mild."
+else
+    show "It is cold."
+
+set countdown to 3
+repeat while countdown > 0
+    show countdown
+    set countdown to countdown - 1
+
+for number from 1 to 3
+    show "Range item: {number}"

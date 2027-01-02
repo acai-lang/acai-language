@@ -1,0 +1,13 @@
+set tasks: list to ["read", "practice", "review"]
+call append(tasks, "rest")
+set tasks[1] to "write"
+
+show "Tasks: {tasks}"
+show "Task count: {call length(tasks)}"
+show "Second task: {tasks[1]}"
+
+set book: dictionary to {"title": "The Left Hand of Darkness", "author": "Ursula"}
+set title to book["title"]
+show "Book: {title}"
+set book["year"] to 1969
+show "Book details: {book}"

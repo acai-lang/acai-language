@@ -34,8 +34,8 @@ Source: "acai.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "metadata\*"; DestDir: "{app}\metadata"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; Publish the curated, user-facing examples (not development/demo files).
-Source: "examples\*.acai"; DestDir: "{app}\examples"; Flags: ignoreversion
+; Publish curated examples and category folders, never development/demo files.
+Source: "examples\*"; DestDir: "{app}\examples"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
 ; Add the bin directory to the user's PATH so acai.exe is directly callable.

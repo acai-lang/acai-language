@@ -1,0 +1,7 @@
+set learner to "Ada"
+set firstScore to 86
+set secondScore to 94
+set average to (firstScore + secondScore) / 2
+
+show "Learner: {learner}"
+show "Average score: {average}"

@@ -432,7 +432,7 @@ public class Parser
                 }
                 defaultTokens = _tokens.GetRange(defaultStart, _position - defaultStart);
             }
-            if (defaultTokens is not null && parameters.Any(parameter => parameter.DefaultTokens is null))
+            if (defaultTokens is null && parameters.Any(parameter => parameter.DefaultTokens is not null))
                 throw new InvalidOperationException($"Required parameter '{parameterName}' cannot follow a parameter with a default value.");
             parameters.Add(new FunctionParameter(parameterName, parameterType, defaultTokens));
         }

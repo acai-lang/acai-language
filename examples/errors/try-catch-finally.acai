@@ -1,0 +1,9 @@
+show "Trying a calculation that will fail."
+
+try
+    set result to 12 / 0
+    show result
+catch problem
+    show "Caught the error: {problem}"
+finally
+    show "Cleanup always runs."

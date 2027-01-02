@@ -1,0 +1,10 @@
+set name to "Acai"
+set count to 3
+
+if count >= 3
+    show "Hello {name}, the native example is ready."
+else
+    show "Please check the count."
+
+for number from 1 to count
+    show "Number: {number}"

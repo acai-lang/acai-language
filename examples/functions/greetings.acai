@@ -1,0 +1,10 @@
+make function greet(name: string, greeting: string = "Hello"): string
+    return "{greeting}, {name}!"
+
+show call greet("Ada")
+show call greet("Grace", "Welcome")
+
+make function square(value: number): number
+    return value ** 2
+
+show "Seven squared is {call square(7)}"

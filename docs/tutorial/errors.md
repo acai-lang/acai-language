@@ -13,7 +13,7 @@ Acai reports lexer, parser, and runtime errors in the console.
 ## Check syntax
 
 ```powershell
-acai check demo/example.acai
+acai check examples/hello.acai
 ```
 
 The `check` command validates block indentation and performs static type checks without executing the source. It infers simple variable types from initial values, checks later assignments against those inferred types, and checks explicit annotations such as `set age: number to 32`. A failed check reports an error and exits with a nonzero status.

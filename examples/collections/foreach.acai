@@ -1,0 +1,8 @@
+set colors to ["blue", "green", "gold"]
+
+for color in colors
+    show "Color: {color}"
+
+set settings to {"theme": "dark", "language": "English"}
+for key in settings
+    show "Setting key: {key}"

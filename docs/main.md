@@ -28,7 +28,7 @@ acai examples/hello.acai
 Compile a native executable:
 
 ```powershell
-acai compile demo/native-compiler.acai
+acai compile examples/native/hello-native.acai
 ```
 
 Check for updates:

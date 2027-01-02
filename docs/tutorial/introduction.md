@@ -24,8 +24,8 @@ set count to 3 /* inline block comment */
 
 ## Interpreter and compiler
 
-- Run a source file with the interpreter: `acai demo/example.acai`.
-- Compile supported source with: `acai compile demo/native-compiler.acai`.
+- Run a source file with the interpreter: `acai examples/hello.acai`.
+- Compile supported source with: `acai compile examples/native/hello-native.acai`.
 - Features unsupported by native compilation remain available through the interpreter.
 
 ## Start with

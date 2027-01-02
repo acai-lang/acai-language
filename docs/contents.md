@@ -15,6 +15,7 @@ Use this page as a quick directory of the Acai documentation.
 - [Input / Output](tutorial/inputoutput.md)
 - [Control Flow](tutorial/controlflow.md)
 - [Variables and Data](tutorial/datastructure.md)
+- [Functions](tutorial/functions.md)
 - [Classes](tutorial/classes.md)
 - [Errors and Debugging](tutorial/errors.md)
 

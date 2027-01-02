@@ -24,7 +24,7 @@ public static class CheckCommand
                 Console.ForegroundColor = ConsoleColor.Red;
                 Console.WriteLine($"Error: Target file '{file?.FullName}' could not be resolved.");
                 Console.ResetColor();
-                return;
+                return 1;
             }
 
             try
@@ -39,7 +39,7 @@ public static class CheckCommand
                         throw new InvalidOperationException("Blocks use indentation; remove 'then' and 'end' and indent the block body.");
 
                     if (token.Type == TokenType.Keyword &&
-                        token.Value is "if" or "repeat" or "for" or "make" or "else")
+                        token.Value is "if" or "repeat" or "for" or "make" or "else" or "try" or "catch" or "finally")
                     {
                         var nextLine = index + 1;
                         while (nextLine < tokens.Count && tokens[nextLine].Type != TokenType.NewLine)
@@ -51,14 +51,20 @@ public static class CheckCommand
                     }
                 }
 
+                var typeErrors = StaticTypeChecker.Analyze(tokens);
+                if (typeErrors.Count > 0)
+                    throw new InvalidOperationException(string.Join(Environment.NewLine, typeErrors));
+
                 Console.WriteLine($"🔍 [Acai Linter] Analyzing patterns in {file.Name}...");
                 Console.WriteLine("✨ Success: Syntax is valid.");
+                return 0;
             }
             catch (Exception exception)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
                 Console.WriteLine($"Error: {exception.Message}");
                 Console.ResetColor();
+                return 1;
             }
         });
 

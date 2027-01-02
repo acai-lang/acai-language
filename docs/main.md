@@ -45,6 +45,7 @@ Use the [contents page](contents.md) to find a topic, or open a chapter directly
 - [Control Flow](tutorial/controlflow.md)
 - [Input / Output](tutorial/inputoutput.md)
 - [Variables and Data](tutorial/datastructure.md)
+- [Functions](tutorial/functions.md)
 - [Classes](tutorial/classes.md)
 - [Errors and Debugging](tutorial/errors.md)
 - [Updating Acai](installing/updating.md)

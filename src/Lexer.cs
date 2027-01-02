@@ -270,7 +270,8 @@ public class Lexer
     {
         var current = Advance();
         var op = current.ToString();
-        if ((current == '=' || current == '!' || current == '<' || current == '>') && Peek() == '=')
+        if (((current == '=' || current == '!' || current == '<' || current == '>') && Peek() == '=') ||
+            (current == '*' && Peek() == '*'))
             op += Advance();
         _tokens.Add(new Token(TokenType.Operator, op));
     }

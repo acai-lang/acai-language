@@ -64,6 +64,8 @@ The native compiler currently supports `show`, `set`, numbers, strings, simple v
 dotnet run -- check demo/native-compiler.acai
 ```
 
+The checker performs static checks for inferred variable types and explicit type annotations. The interpreter additionally supports logical operators, lists and dictionaries, modulo and exponentiation, for-each loops, typed functions with default parameters, and `try/catch/finally`. These newer constructs are interpreted but are not supported by the native compiler yet. See the [language tutorials](docs/contents.md) and run `demo/features.acai` for an example.
+
 ## Update Acai
 
 ```powershell

@@ -1,0 +1,30 @@
+set values: list to [2, 3, 4]
+call append(values, 5)
+for value in values
+    show "Value: {value}"
+show "Second item: {values[1]}"
+show "Count: {call length(values)}"
+
+set profile: dictionary to {"name": "Ada", "role": "engineer"}
+set profile["role"] to "mathematician"
+set profileName to profile["name"]
+set profileRole to profile["role"]
+show "{profileName} is a {profileRole}"
+
+set total: number to 0
+for value in values
+    set total to total + value
+show "Total: {total}"
+
+make function power(base: number, exponent: number = 2): number
+    return base ** exponent
+
+show "Squared total: {call power(total)}"
+show "Logical check: {total > 0 and not (total == 0)}"
+
+try
+    set impossible to 10 % 0
+catch problem
+    show "Handled error: {problem}"
+finally
+    show "Finished error handling"

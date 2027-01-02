@@ -33,6 +33,7 @@ set count to 3 /* inline block comment */
 - [Control Flow](controlflow.md)
 - [Input / Output](inputoutput.md)
 - [Variables and Data](datastructure.md)
+- [Functions](functions.md)
 - [Classes](classes.md)
 
 ## Navigation

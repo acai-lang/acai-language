@@ -27,9 +27,34 @@ public sealed class NativeCompiler
 
     public static string GenerateC(string source)
     {
-        var compiler = new NativeCompiler(new Lexer(source).Tokenize());
+        var tokens = new Lexer(source).Tokenize();
+        ValidateNativeFeatureSupport(tokens);
+        var compiler = new NativeCompiler(tokens);
         compiler.ParseBlock();
         return compiler.BuildCSource();
+    }
+
+    private static void ValidateNativeFeatureSupport(IReadOnlyList<Token> tokens)
+    {
+        foreach (var token in tokens)
+        {
+            var unsupported = token.Type == TokenType.Keyword &&
+                token.Value is "and" or "or" or "not" or "try" or "catch" or "finally";
+            unsupported |= token.Type == TokenType.Operator && token.Value is "%" or "^" or "**" or "[" or "]";
+            unsupported |= token.Type == TokenType.Operator && token.Value is "{" or "}";
+            if (unsupported)
+                throw new InvalidOperationException($"Native compilation does not support '{token.Value}' yet. Use the interpreter to run this program.");
+        }
+
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            if (IsKeyword(tokens[index], "for") && index + 2 < tokens.Count &&
+                tokens[index + 2].Type == TokenType.Keyword && tokens[index + 2].Value == "in")
+                throw new InvalidOperationException("Native compilation does not support for-each loops yet. Use the interpreter to run this program.");
+            if (IsKeyword(tokens[index], "set") && index + 2 < tokens.Count &&
+                tokens[index + 2].Type == TokenType.Operator && tokens[index + 2].Value == ":")
+                throw new InvalidOperationException("Native compilation does not support type annotations yet. Use the interpreter to run this program.");
+        }
     }
 
     public static async Task CompileAsync(string sourcePath, string outputPath, string? compilerPath = null, string? linkArguments = null)

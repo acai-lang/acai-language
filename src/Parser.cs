@@ -216,7 +216,7 @@ public class Parser
         var conditionStart = _position;
         _ = EvaluateExpression();
         var conditionTokens = _tokens.GetRange(conditionStart, _position - conditionStart);
-        var foreachBodyTokens = CollectIndentedBlockTokens();
+        var bodyTokens = CollectIndentedBlockTokens();
 
         while (true)
         {
@@ -224,7 +224,7 @@ public class Parser
             if (isWhile && !IsTrue(conditionValue)) break;
             if (isUntil && IsTrue(conditionValue)) break;
 
-            var bodyParser = CreateChildParser(foreachBodyTokens);
+            var bodyParser = CreateChildParser(bodyTokens);
             try { bodyParser.ParseAndExecute(); }
             catch (ContinueException) { CopyVariablesFromChild(bodyParser); continue; }
             catch (BreakException) { CopyVariablesFromChild(bodyParser); break; }
@@ -240,11 +240,11 @@ public class Parser
         if (MatchKeyword("in"))
         {
             var collection = EvaluateExpression();
-            var bodyTokens = CollectIndentedBlockTokens();
+            var foreachBodyTokens = CollectIndentedBlockTokens();
             foreach (var item in EnumerateCollection(collection))
             {
                 AssignVariable(variableName, item);
-                var bodyParser = CreateChildParser(bodyTokens);
+                var bodyParser = CreateChildParser(foreachBodyTokens);
                 try { bodyParser.ParseAndExecute(); }
                 catch (ContinueException) { CopyVariablesFromChild(bodyParser); continue; }
                 catch (BreakException) { CopyVariablesFromChild(bodyParser); break; }
@@ -484,12 +484,16 @@ public class Parser
             if (parameter.TypeName is not null)
                 ValidateType(parameter.Name, parameter.TypeName, value);
             localVars[parameter.Name] = value!;
+            localParser._variables[parameter.Name] = value!;
         }
         var childParser = new Parser(function.Body, _basePath);
         // share functions and classes
         childParser._functions.Clear(); foreach (var kvp in _functions) childParser._functions[kvp.Key] = kvp.Value;
         childParser._classes.Clear(); foreach (var kvp in _classes) childParser._classes[kvp.Key] = kvp.Value;
         childParser._variables.Clear(); foreach (var kvp in localVars) childParser._variables[kvp.Key] = kvp.Value;
+        foreach (var parameter in function.Parameters)
+            if (parameter.TypeName is not null)
+                childParser._declaredTypes[parameter.Name] = parameter.TypeName;
         try { childParser.ParseAndExecute(); }
         catch (ReturnException re)
         {
@@ -590,13 +594,20 @@ public class Parser
 
     private object? ParseAnd()
     {
-        var left = ParseEquality();
+        var left = ParseNot();
         while (MatchKeyword("and"))
         {
-            var right = ParseEquality();
+            var right = ParseNot();
             left = IsTruthy(left) && IsTruthy(right);
         }
         return left;
+    }
+
+    private object? ParseNot()
+    {
+        if (MatchKeyword("not"))
+            return !IsTruthy(ParseNot());
+        return ParseEquality();
     }
 
     private object? ParseEquality()
@@ -630,14 +641,13 @@ public class Parser
     private object? ParseUnary()
     {
         if (MatchOperator("-")) { var right = ParseUnary(); return NegateValue(right); }
-        if (MatchKeyword("not")) return !IsTruthy(ParseUnary());
         return ParsePower();
     }
 
     private object? ParsePower()
     {
         var left = ParsePrimary();
-        if (MatchOperator("^"))
+        if (MatchOperator("^") || MatchOperator("**"))
             return EvaluateArithmetic(left, ParseUnary(), "^");
         return left;
     }
@@ -658,12 +668,9 @@ public class Parser
         return value;
     }
 
-    private object? ParseUnaryOld()
-    {
-        return ParsePrimary();
-    }
+    private object? ParsePrimary() => ParsePostfix(ParseAtom());
 
-    private object? ParsePrimary()
+    private object? ParseAtom()
     {
         if (Match(TokenType.Number)) { var token = PreviousToken(); return double.Parse(token.Value, CultureInfo.InvariantCulture); }
         if (Match(TokenType.String)) { var token = PreviousToken(); return token.IsRaw ? token.Value : EvaluateInterpolatedString(token.Value); }
@@ -709,7 +716,7 @@ public class Parser
                 var prop = Consume(TokenType.Identifier, "Expected property name after '.'.").Value;
                 value = value is Dictionary<string, object?> dict && dict.TryGetValue(prop, out var valueVar) ? valueVar : null;
             }
-            return ParsePostfix(value);
+            return value;
         }
         if (MatchOperator("(")) { var expression = EvaluateExpression(); ConsumeOperator(")", "Expected ')' after expression."); return expression; }
         throw new InvalidOperationException($"Unable to parse expression at '{CurrentToken().Value}'.");
@@ -883,8 +890,17 @@ public class Parser
         var childVariables = new Dictionary<string, object>(_variables, StringComparer.OrdinalIgnoreCase);
         var childFunctions = _functions;
         var childClasses = _classes;
-        return new Parser(tokens, childVariables, childFunctions, childClasses, _outerVariables ?? _variables, _basePath);
+        var child = new Parser(tokens, childVariables, childFunctions, childClasses, _outerVariables ?? _variables, _basePath);
+        foreach (var declaredType in _declaredTypes)
+            child._declaredTypes[declaredType.Key] = declaredType.Value;
+        return child;
     }
 
-    private void CopyVariablesFromChild(Parser child) { foreach (var kvp in child._variables) _variables[kvp.Key] = kvp.Value; }
+    private void CopyVariablesFromChild(Parser child)
+    {
+        foreach (var kvp in child._variables)
+            _variables[kvp.Key] = kvp.Value;
+        foreach (var declaredType in child._declaredTypes)
+            _declaredTypes[declaredType.Key] = declaredType.Value;
+    }
 }
